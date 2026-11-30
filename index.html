@@ -691,6 +691,39 @@
   .missing-class-chip svg{width:13px; height:13px; flex:none; color:#c62828;}
   /* Phones: the wide "status" card no longer squeezes the other cards into two narrow columns */
   @media (max-width:768px){ .summary-banner > *{grid-column:auto !important;} }
+  /* ===================== «التفاصيل المالية» ===================== */
+  .tab-count{display:inline-block; min-width:18px; padding:1px 7px; border-radius:10px; font-size:11px; line-height:1.5;
+    background:var(--paper-deep); color:var(--ink-soft); border:1px solid var(--line);}
+  .stats-tab-btn.active .tab-count{background:rgba(239,233,214,0.18); color:var(--gold-soft); border-color:rgba(217,184,114,0.45);}
+  .fin-summary{margin:6px 0 12px;}
+  .fin-currency{font-family:'Tajawal', sans-serif; font-size:13px; font-weight:700; opacity:.85;}
+  .fin-controls{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px;}
+  .fin-search{
+    flex:1 1 220px; min-width:0; box-sizing:border-box; font-family:'Tajawal', sans-serif; font-size:13.5px;
+    padding:8px 14px; border:1px solid var(--line); border-radius:20px; background:#fff; color:var(--ink);
+  }
+  .fin-search:focus{outline:none; border-color:var(--gold);}
+  .fin-controls select{flex:0 1 auto; max-width:100%;}
+  .fin-controls .export-btn{margin-inline-start:auto;}
+  .fin-table .fin-actions-col{width:104px;}
+  .fin-table .fin-amount{text-align:center; font-weight:700; color:#9b2c2c; white-space:nowrap; font-variant-numeric:tabular-nums;}
+  @media (max-width:768px){
+    .fin-search{flex-basis:100%;}
+    .fin-controls select{flex:1 1 40%; min-width:0; padding-inline:12px 30px; background-position:left 10px center;}
+    .fin-controls .export-btn{flex-basis:100%; justify-content:center; margin-inline-start:0;}
+    .fin-summary{grid-template-columns:1fr 1fr !important;}
+    .fin-summary .pill-icon{display:none;}
+    .fin-summary .pill-num{font-size:21px;}
+    /* Phones: the class moves under the name (its column is hidden), so
+       the amount and the call/WhatsApp buttons stay on screen. */
+    .fin-table tr > :nth-child(3){display:none;}
+    .fin-table .cell-class{min-width:0;}
+    .fin-table td.cell-class::after{content:attr(data-sub); display:block; font-size:11px; font-weight:500; color:var(--ink-soft); margin-top:3px;}
+    .fin-table th, .fin-table td{padding:8px 6px;}
+    .fin-table .fin-actions-col{width:76px;}
+    .fin-table tr > :first-child{width:30px !important;}
+    .fin-table .rank-badge{width:24px; height:24px; font-size:12.5px;}
+  }
 </style>
 </head>
 <body>
@@ -844,6 +877,31 @@
 </div>
 </div>
 </section>
+<!-- «التفاصيل المالية» — gated by its own rule (financeDetails), like the sections above -->
+<section class="dashboard-section" id="financeSection" style="display:none">
+<div class="category" id="financeCollapseCat">
+<button aria-expanded="false" class="cat-head" id="financeCatHead" type="button">
+<span class="num">
+<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="display:block;" viewBox="0 0 24 24" width="18"><rect height="13" rx="2" width="20" x="2" y="6"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg>
+</span>
+<span class="titles">
+<span class="lbl">التفاصيل المالية</span>
+<span class="en">المتأخرات ورسوم العام الحالي — الطلاب الذين عليهم مبالغ متبقية</span>
+</span>
+<span class="chev">
+<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" width="18"><path d="M6 9l6 6 6-6"></path></svg>
+</span>
+</button>
+<div class="cat-body" id="financeCatBody">
+<div class="stats-tabs" id="financeTabs" role="tablist">
+<button aria-selected="true" class="stats-tab-btn active" data-panel="arrears" role="tab" type="button">المتأخرات <span class="tab-count"></span></button>
+<button aria-selected="false" class="stats-tab-btn" data-panel="current" role="tab" type="button">رسوم العام الحالي <span class="tab-count"></span></button>
+</div>
+<div class="stats-panel" id="financePanel-arrears"></div>
+<div class="stats-panel" id="financePanel-current" style="display:none;"></div>
+</div>
+</div>
+</section>
 <!-- Directory Section — the whole thing is now one more foldable
      section (like the dashboards above), styled as .category, with
      the existing per-subject categories still individually foldable
@@ -911,7 +969,7 @@
         <div id="adminItemsMsg" class="admin-error" style="display:none;"></div>
 
         <div id="adminTabItems" class="admin-tab-panel">
-          <p class="admin-hint admin-level-note" id="adminLevel3Note" style="display:none;">🔒 المستوى ٣: يمكنك تعديل الأصناف الحالية وصلاحياتها، لكن لا يمكنك إضافة أصناف جديدة ولا تعديل صلاحية التواصل (اتصال / واتساب).</p>
+          <p class="admin-hint admin-level-note" id="adminLevel3Note" style="display:none;">🔒 المستوى ٣: يمكنك تعديل الأصناف الحالية وصلاحياتها، لكن لا يمكنك إضافة أصناف جديدة ولا تعديل صلاحيتي التواصل (اتصال / واتساب) والتفاصيل المالية.</p>
           <details class="admin-add-card" id="adminAddCard">
             <summary>➕ إضافة صنف جديد</summary>
             <div class="admin-form" id="adminAddForm" data-mode="new"></div>
@@ -946,7 +1004,7 @@
             <b>مستويات المشرفين:</b><br/>
             <b>المستوى ١</b> — كل صلاحيات لوحة التحكم، وإضافة المشرفين وتغيير مستوياتهم وإزالتهم.<br/>
             <b>المستوى ٢</b> — كل صلاحيات لوحة التحكم عدا إدارة المشرفين.<br/>
-            <b>المستوى ٣</b> — تعديل الأصناف الحالية وصلاحياتها فقط؛ لا يضيف أصنافاً جديدة ولا يعدّل صلاحية التواصل (اتصال / واتساب).<br/>
+            <b>المستوى ٣</b> — تعديل الأصناف الحالية وصلاحياتها فقط؛ لا يضيف أصنافاً جديدة ولا يعدّل صلاحيتي التواصل (اتصال / واتساب) والتفاصيل المالية.<br/>
             يجب أن يبقى مشرف واحد على الأقل من المستوى ١.<br/>
             المشرفون لا يحتاجون أي مشاركة لجداول Google.
           </div>
@@ -2024,8 +2082,10 @@ function ensureWaMenu(){
   return el;
 }
 
+// whatsappTemplates = the «الأعلى غياباً» menu; null leaves it as it is
+// (the finance tabs call this only to wire the clicks).
 function initContactActions(whatsappTemplates){
-  _waTemplates = whatsappTemplates || [];
+  if(whatsappTemplates) _waTemplates = whatsappTemplates;
   if(document.body.dataset.contactActionsWired) return;
   document.body.dataset.contactActionsWired = '1';
   // Call button: logs first, THEN navigates to tel: — not the other
@@ -2038,13 +2098,14 @@ function initContactActions(whatsappTemplates){
     if(!callBtn) return;
     const tel = callBtn.dataset.tel;
     const studentName = decodeURIComponent(callBtn.dataset.student || '');
-    safeLogContact(studentName, 'call', '', () => {
+    safeLogContact(studentName, 'call', callBtn.dataset.ctx || '', () => {
       if(tel) window.location.href = 'tel:' + tel;
     });
   });
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.whatsapp-btn');
     if(!btn) return;
+    if(btn.dataset.finTpl){ sendFinanceWhatsApp(btn); return; } // finance tabs: one message per tab, no menu
     const menu = ensureWaMenu();
     menu.innerHTML = _waTemplates.map(t =>
       `<button type="button" class="wa-menu-item" data-tid="${t.id}">${t.label}</button>`
@@ -2105,7 +2166,13 @@ function renderDetailTable(list, classInfo, weekCount){
 // spreadsheet's column filter), rather than a free-text box. Selecting
 // one or more values keeps only matching rows for that column; columns
 // combine with AND. Safe to call on an empty-state card (no table).
-function attachColumnFilters(containerEl){
+// opts (optional, used by «التفاصيل المالية»):
+//   extraFilter(row) → false hides the row (search box, class dropdown)
+//   onApplied(visibleRows) → runs after every filter change (totals)
+// containerEl._applyFilters() re-runs the filters (after sorting, etc.).
+// A header marked data-filter-sort="num" lists its values in number order.
+function attachColumnFilters(containerEl, opts){
+  opts = opts || {};
   const table = containerEl.querySelector('table.data-table');
   if(!table) return;
   const headRow = table.querySelector('thead tr');
@@ -2124,7 +2191,9 @@ function attachColumnFilters(containerEl){
   for(let i = 0; i < colCount; i++){
     const set = new Set();
     dataRows.forEach(row => { const t = cellText(row, i); if(t) set.add(t); });
-    colValues.push(Array.from(set).sort((a, b) => a.localeCompare(b, 'ar')));
+    const numeric = headRow.children[i].dataset.filterSort === 'num';
+    const asNumber = v => parseFloat(String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.')) || 0;
+    colValues.push(Array.from(set).sort(numeric ? (a, b) => asNumber(a) - asNumber(b) : (a, b) => a.localeCompare(b, 'ar')));
   }
   const activeFilters = colValues.map(() => new Set()); // empty set = no filter on that column
 
@@ -2147,20 +2216,22 @@ function attachColumnFilters(containerEl){
 
   function applyFilters(){
     let visibleCount = 0;
+    const visibleRows = [];
     dataRows.forEach(row => {
-      let matches = true;
-      for(let i = 0; i < colCount; i++){
+      let matches = opts.extraFilter ? opts.extraFilter(row) !== false : true;
+      for(let i = 0; matches && i < colCount; i++){
         if(activeFilters[i].size === 0) continue;
         if(!activeFilters[i].has(cellText(row, i))){ matches = false; break; }
       }
       row.style.display = matches ? '' : 'none';
-      if(matches) visibleCount++;
+      if(matches){ visibleCount++; visibleRows.push(row); }
     });
     // Renumber column 0 to a gap-free 1,2,3... over whatever is currently
-    // visible, so a filter never leaves the serial numbers skipping.
+    // visible (in on-screen order, so it also follows a re-sort), so a
+    // filter never leaves the serial numbers skipping.
     let serial = 0;
-    dataRows.forEach(row => {
-      if(row.style.display === 'none') return;
+    Array.from(tbody.children).forEach(row => {
+      if(row.style.display === 'none' || dataRows.indexOf(row) === -1) return;
       serial++;
       const firstCell = row.children[0];
       if(!firstCell) return;
@@ -2182,7 +2253,9 @@ function attachColumnFilters(containerEl){
     } else if(noResultsRow){
       noResultsRow.style.display = 'none';
     }
+    if(opts.onApplied) opts.onApplied(visibleRows);
   }
+  containerEl._applyFilters = applyFilters;
 
   for(let i = 0; i < colCount; i++){
     // Column 0 is always a serial/rank number (م, #) — not a real
@@ -2499,6 +2572,257 @@ function setupStudentStats(stats){
   renderPanel('statsPanel-detail', () => renderDetailTable(detailed, classInfo, weekCount), 'بالتفصيل');
 }
 
+// ============================================================
+// «التفاصيل المالية» — tabs «المتأخرات» and «رسوم العام الحالي».
+// The server sends this only to people ticked under financeDetails;
+// phone numbers, "آخر تواصل" and the two messages only to people also
+// ticked under contactActions.
+// Each tab: totals, search, class filter, sort, column filters, CSV
+// export, and call / WhatsApp buttons (WhatsApp opens straight away
+// with that tab's own message — {name} and {amount} filled in).
+// ============================================================
+const FIN_TABS = {
+  arrears: { key: 'arrears', label: 'المتأخرات', amountLabel: 'المتبقي', file: 'المتأخرات' },
+  current: { key: 'current', label: 'رسوم العام الحالي', amountLabel: 'المتبقي عليه', file: 'رسوم-العام-الحالي' }
+};
+let _financeTemplates = {};
+
+// 1400 → "١٬٤٠٠", 1250.5 → "١٬٢٥٠٫٥"
+function formatAmount(n){
+  if(typeof n !== 'number' || !isFinite(n)) return '—';
+  const rounded = Math.round(n * 100) / 100;
+  const parts = String(Math.abs(rounded)).split('.');
+  const toAr = str => str.split('').map(d => AR_DIGITS[+d] ?? d).join('');
+  const grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (rounded < 0 ? '-' : '') + toAr(grouped).replace(/,/g, '٬') + (parts[1] ? '٫' + toAr(parts[1]) : '');
+}
+
+// Spelling-tolerant search key: "إبراهيم" = "ابراهيم", "عبد الله" = "عبدالله", etc.
+function normArSearch(s){
+  return String(s == null ? '' : s)
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+const FIN_CALL_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.5 2.5.8 3.8.8.6 0 1 .4 1 1v3.5c0 .6-.4 1-1 1C10.6 21.3 2.7 13.4 2.7 2.8c0-.6.4-1 1-1H7.2c.6 0 1 .4 1 1 0 1.3.3 2.6.8 3.8.1.4.1.8-.2 1.1L6.6 10.8z"/></svg>`;
+const FIN_WA_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>`;
+
+// Call / WhatsApp cell for one finance row. data-student is the name
+// the contact log uses (the Contacts spelling when found, so "آخر تواصل"
+// matches the other tabs); data-msg-name is the name put in the message.
+function renderFinanceContactCell(s, tab){
+  const callDigits = normalizePhoneDigits(s.callNumber);
+  const waDigits = normalizePhoneDigits(s.whatsappNumber);
+  const logName = encodeURIComponent(s.logName || s.name);
+  const shown = escAttr(s.name);
+  const callHtml = callDigits
+    ? `<button type="button" class="contact-btn call-btn" data-tel="+${callDigits}" data-student="${logName}" data-ctx="${FIN_TEMPLATE_ID[tab]}" title="اتصال بولي الأمر" aria-label="اتصال بولي أمر ${shown}">${FIN_CALL_SVG}</button>`
+    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم اتصال مسجّل">${FIN_CALL_SVG}</span>`;
+  const waHtml = waDigits
+    ? `<button type="button" class="contact-btn whatsapp-btn" data-wa="${waDigits}" data-student="${logName}" data-msg-name="${encodeURIComponent(s.name)}" data-amount="${s.amount}" data-fin-tpl="${tab}" title="إرسال رسالة ${FIN_TABS[tab].label} لولي الأمر" aria-label="إرسال واتساب لولي أمر ${shown}">${FIN_WA_SVG}</button>`
+    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم واتساب مسجّل">${FIN_WA_SVG}</span>`;
+  return `<div class="contact-actions">${callHtml}${waHtml}${renderLastContactBadge(s.lastContact)}</div>`;
+}
+const FIN_TEMPLATE_ID = { arrears: 'finance_arrears', current: 'finance_current' };
+
+// WhatsApp button on a finance row → that tab's message, no menu.
+function sendFinanceWhatsApp(btn){
+  const tpl = _financeTemplates[btn.dataset.finTpl];
+  const waNumber = btn.dataset.wa;
+  if(!tpl || !waNumber){
+    showShareToast('لا توجد رسالة معدّة لهذا التبويب.');
+    return;
+  }
+  const msgName = decodeURIComponent(btn.dataset.msgName || '');
+  const amount = formatAmount(parseFloat(btn.dataset.amount));
+  const text = String(tpl.text || '')
+    .replace(/\{name\}/g, msgName)
+    .replace(/\{amount\}/g, amount);
+  safeLogContact(decodeURIComponent(btn.dataset.student || ''), 'whatsapp', tpl.id || FIN_TEMPLATE_ID[btn.dataset.finTpl]);
+  window.open('https://wa.me/' + waNumber + '?text=' + encodeURIComponent(text), '_blank');
+}
+
+function renderFinanceTable(list, tab, withContact){
+  const rows = list.map((s, i) => {
+    const className = s.className || '—';
+    return `
+      <tr data-amount="${s.amount}" data-name="${escAttr(s.name)}" data-search="${escAttr(normArSearch(s.name))}"
+          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}">
+        <td style="text-align:center; width:44px;"><span class="rank-badge">${toArabicNum(i + 1)}</span></td>
+        <td class="cell-class" data-sub="${s.className ? escAttr(s.className) : ''}">${escAttr(s.name)}</td>
+        <td style="text-align:center;">${escAttr(className)}</td>
+        <td class="fin-amount">${formatAmount(s.amount)}</td>
+        ${withContact ? `<td style="text-align:center;">${renderFinanceContactCell(s, tab)}</td>` : ''}
+      </tr>`;
+  }).join('');
+  return `
+    <div class="table-container">
+      <table class="data-table fin-table">
+        <thead><tr>
+          <th style="width:44px; text-align:center;">#</th>
+          <th>اسم الطالب</th>
+          <th style="text-align:center;">الصف</th>
+          <th style="text-align:center;" data-filter-sort="num">${FIN_TABS[tab].amountLabel}</th>
+          ${withContact ? '<th class="no-filter fin-actions-col" style="text-align:center;">الإجراءات</th>' : ''}
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function setupFinancePanel(el, list, tab, withContact){
+  if(!list.length){
+    el.innerHTML = `<div class="empty-state-card">لا يوجد طلاب عليهم مبالغ متبقية في «${FIN_TABS[tab].label}».</div>`;
+    return;
+  }
+  const total = list.reduce((sum, s) => sum + (s.amount || 0), 0);
+
+  // Classes for the dropdown, in class order; students with no class last.
+  const classMap = new Map();
+  list.forEach(s => {
+    const name = s.className || '—';
+    if(!classMap.has(name)) classMap.set(name, s.className ? (s.classCode || '98') : '99');
+  });
+  const classes = Array.from(classMap.entries()).sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0], 'ar'));
+  const classOptions = classes.map(([name]) =>
+    `<option value="${escAttr(name)}">${name === '—' ? 'بدون صف (غير مسجّل هذا العام)' : escAttr(name)}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="summary-banner fin-summary">
+      <div class="summary-pill highlight">
+        <div>
+          <div class="pill-label">إجمالي ${FIN_TABS[tab].amountLabel}</div>
+          <div class="pill-num"><span data-fin-total>${formatAmount(total)}</span> <span class="fin-currency">ريال</span></div>
+          <div class="pill-sub" data-fin-total-sub>لكل الطلاب في القائمة</div>
+        </div>
+        <div class="pill-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg></div>
+      </div>
+      <div class="summary-pill">
+        <div>
+          <div class="pill-label">عدد الطلاب</div>
+          <div class="pill-num" data-fin-count>${toArabicNum(list.length)}</div>
+          <div class="pill-sub" data-fin-count-sub>عليهم مبالغ متبقية</div>
+        </div>
+        <div class="pill-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      </div>
+    </div>
+    <div class="fin-controls">
+      <input type="search" class="fin-search" placeholder="بحث باسم الطالب…" aria-label="بحث باسم الطالب"/>
+      <select class="fin-class" aria-label="تصفية حسب الصف">
+        <option value="">كل الصفوف</option>${classOptions}
+      </select>
+      <select class="fin-sort" aria-label="الترتيب">
+        <option value="amount-desc">المبلغ: من الأعلى</option>
+        <option value="amount-asc">المبلغ: من الأقل</option>
+        <option value="class">حسب الصف</option>
+        <option value="name">حسب الاسم</option>
+      </select>
+    </div>
+    ${renderFinanceTable(list, tab, withContact)}`;
+
+  const searchEl = el.querySelector('.fin-search');
+  const classEl = el.querySelector('.fin-class');
+  const sortEl = el.querySelector('.fin-sort');
+  const tbody = el.querySelector('tbody');
+  const totalEl = el.querySelector('[data-fin-total]');
+  const totalSub = el.querySelector('[data-fin-total-sub]');
+  const countEl = el.querySelector('[data-fin-count]');
+  const countSub = el.querySelector('[data-fin-count-sub]');
+
+  attachColumnFilters(el, {
+    extraFilter: row => {
+      const q = normArSearch(searchEl.value);
+      if(q && !row.dataset.search.includes(q)) return false;
+      if(classEl.value && row.dataset.class !== classEl.value) return false;
+      return true;
+    },
+    // Totals follow what's on screen (search, class, column filters).
+    onApplied: visibleRows => {
+      const shownTotal = visibleRows.reduce((sum, r) => sum + (parseFloat(r.dataset.amount) || 0), 0);
+      const filtered = visibleRows.length !== list.length;
+      totalEl.textContent = formatAmount(shownTotal);
+      countEl.textContent = toArabicNum(visibleRows.length);
+      totalSub.textContent = filtered ? ('من أصل ' + formatAmount(total) + ' ريال') : 'لكل الطلاب في القائمة';
+      countSub.textContent = filtered ? ('من أصل ' + toArabicNum(list.length) + ' طالباً') : 'عليهم مبالغ متبقية';
+    }
+  });
+  attachExportButton(el, FIN_TABS[tab].file);
+  // The export button joins the search/sort row instead of its own row.
+  const toolbar = el.querySelector('.panel-toolbar');
+  if(toolbar){
+    const exportBtn = toolbar.querySelector('.export-btn');
+    if(exportBtn) el.querySelector('.fin-controls').appendChild(exportBtn);
+    toolbar.remove();
+  }
+
+  const nameCmp = (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'ar');
+  const amt = r => parseFloat(r.dataset.amount) || 0;
+  const SORTS = {
+    'amount-desc': (a, b) => amt(b) - amt(a) || nameCmp(a, b),
+    'amount-asc': (a, b) => amt(a) - amt(b) || nameCmp(a, b),
+    'class': (a, b) => a.dataset.classCode.localeCompare(b.dataset.classCode) || amt(b) - amt(a) || nameCmp(a, b),
+    'name': nameCmp
+  };
+  sortEl.addEventListener('change', () => {
+    const noResults = tbody.querySelector('.no-filter-results');
+    Array.from(tbody.querySelectorAll('tr'))
+      .filter(r => !r.classList.contains('no-filter-results'))
+      .sort(SORTS[sortEl.value] || SORTS['amount-desc'])
+      .forEach(r => tbody.appendChild(r));
+    if(noResults) tbody.appendChild(noResults);
+    el._applyFilters();
+  });
+  let searchTimer = null;
+  searchEl.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => el._applyFilters(), 120);
+  });
+  classEl.addEventListener('change', () => el._applyFilters());
+}
+
+function setupFinance(fin){
+  const withContact = !!fin.contactActionsAllowed;
+  _financeTemplates = fin.templates || {};
+  if(withContact) initContactActions(null); // wires the call/WhatsApp clicks without touching the absence-tab menu
+
+  const cat = document.getElementById('financeCollapseCat');
+  const head = document.getElementById('financeCatHead');
+  head.addEventListener('click', () => {
+    const isOpen = cat.classList.contains('open');
+    cat.classList.toggle('open', !isOpen);
+    head.setAttribute('aria-expanded', String(!isOpen));
+  });
+
+  const tabs = Array.from(document.querySelectorAll('#financeTabs .stats-tab-btn'));
+  tabs.forEach(btn => {
+    const list = fin[btn.dataset.panel] || [];
+    const countEl = btn.querySelector('.tab-count');
+    if(countEl) countEl.textContent = toArabicNum(list.length);
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      Object.keys(FIN_TABS).forEach(k => { document.getElementById('financePanel-' + k).style.display = k === btn.dataset.panel ? 'block' : 'none'; });
+    });
+  });
+
+  Object.keys(FIN_TABS).forEach(tab => {
+    const el = document.getElementById('financePanel-' + tab);
+    try {
+      if(fin.error){
+        el.innerHTML = '<div class="empty-state-card">تعذّر قراءة البيانات المالية من الجدول. حاول لاحقاً، أو اطلب من المشرف الضغط على «تحديث البيانات» في لوحة التحكم.</div>';
+        return;
+      }
+      setupFinancePanel(el, fin[tab] || [], tab, withContact);
+    } catch(err){
+      console.error('Finance panel "' + tab + '" failed to render:', err);
+      el.innerHTML = '<div class="empty-state-card">تعذّر عرض هذه القائمة (خطأ في البيانات الواردة من الخادم).</div>';
+    }
+  });
+}
+
 // Builds the whole page from SERVER_DATA. Runs once, right after
 // sign-in, when boot() has received this user's data.
 function startApp(){
@@ -2508,7 +2832,7 @@ function startApp(){
   // Signed in, but nothing is allowed for this account — most often
   // because the phone is signed in with a different Gmail than the
   // one the admin registered. Say so, instead of showing an empty page.
-  const hasAnything = SERVER_DATA.categories.length > 0 || SERVER_DATA.attendanceDashboard || SERVER_DATA.studentStats;
+  const hasAnything = SERVER_DATA.categories.length > 0 || SERVER_DATA.attendanceDashboard || SERVER_DATA.studentStats || SERVER_DATA.finance;
   if (!hasAnything) {
     const shownEmail = document.getElementById('userEmailMeta').textContent;
     document.getElementById('pages').innerHTML = `
@@ -2539,6 +2863,15 @@ function startApp(){
   } else {
     document.getElementById('studentStatsSection').remove();
   }
+
+  // «التفاصيل المالية» — its own rule (financeDetails); for anyone else
+  // the server sends nothing and the section is removed.
+  if (SERVER_DATA.finance) {
+    document.getElementById('financeSection').style.display = '';
+    setupFinance(SERVER_DATA.finance);
+  } else {
+    document.getElementById('financeSection').remove();
+  }
 }
 
 // ============================================================
@@ -2547,7 +2880,7 @@ function startApp(){
 // server checks the signed-in email's level on EVERY action:
 //   Level 1 — everything + the "المشرفون" (admins) tab
 //   Level 2 — everything except managing admins
-//   Level 3 — no "add new item", contact-buttons column locked
+//   Level 3 — no "add new item", contact-buttons and finance columns locked
 // What's hidden or locked here just mirrors those server rules.
 //
 // Everything loaded from the server lives in one `state` object; edits
@@ -2567,18 +2900,22 @@ function startApp(){
       options: [['viewer', 'مشاهدة'], ['editor', 'تعديل'], ['none', 'بدون مشاركة تلقائية']] }
   ];
   const SHARE_LABELS = { viewer: 'مشاهدة', editor: 'تعديل', none: 'بدون مشاركة تلقائية' };
-  const ACCESS_RULE_NAMES_CLIENT = ['attendanceDashboard', 'studentStats', 'contactActions', 'teacherNotes'];
+  const ACCESS_RULE_NAMES_CLIENT = ['attendanceDashboard', 'studentStats', 'contactActions', 'teacherNotes', 'financeDetails'];
+  // Rules a Level 3 admin can see but not change (phone numbers, money) — same list as the server.
+  const LEVEL3_LOCKED_RULES = ['contactActions', 'financeDetails'];
   const ACCESS_RULE_LABELS = {
     attendanceDashboard: 'لوحة الحضور الأسبوعية',
     studentStats: 'لوحة إحصاءات الطلاب',
     contactActions: 'أزرار التواصل (اتصال / واتساب)',
-    teacherNotes: 'ملاحظات المعلمين (تظهر في لوحة الحضور الأسبوعية)'
+    teacherNotes: 'ملاحظات المعلمين (تظهر في لوحة الحضور الأسبوعية)',
+    financeDetails: 'التفاصيل المالية (المتأخرات ورسوم العام الحالي)'
   };
   const ACCESS_RULE_SHORT_LABELS = {
     attendanceDashboard: 'الحضور',
     studentStats: 'الإحصاءات',
     contactActions: 'التواصل',
-    teacherNotes: 'الملاحظات'
+    teacherNotes: 'الملاحظات',
+    financeDetails: 'المالية'
   };
   const LEVEL_LABELS = { 1: 'المستوى ١', 2: 'المستوى ٢', 3: 'المستوى ٣' };
 
@@ -2603,6 +2940,7 @@ function startApp(){
   const can = {
     addItems: () => state.myLevel === 1 || state.myLevel === 2,
     editContactRule: () => state.myLevel === 1 || state.myLevel === 2,
+    editRule: name => LEVEL3_LOCKED_RULES.indexOf(name) === -1 || state.myLevel === 1 || state.myLevel === 2,
     manageAdmins: () => state.myLevel === 1,
     changeShareAs: () => state.myLevel === 1 || state.myLevel === 2
   };
@@ -2757,7 +3095,7 @@ function startApp(){
       </p>` +
       ACCESS_RULE_NAMES_CLIENT.map(name => {
         const rule = state.accessRules[name] || { public: false, allowed: [] };
-        const locked = name === 'contactActions' && !can.editContactRule();
+        const locked = !can.editRule(name);
         return `
           <div class="admin-access-card">
             <div class="admin-access-name">${ACCESS_RULE_LABELS[name]}${locked ? ' 🔒' : ''}</div>
@@ -2774,7 +3112,7 @@ function startApp(){
   accessRulesEl.addEventListener('change', (e) => {
     const el = e.target;
     if (!el.dataset.rule) return;
-    if (el.dataset.rule === 'contactActions' && !can.editContactRule()) { el.checked = !el.checked; return; }
+    if (!can.editRule(el.dataset.rule)) { el.checked = !el.checked; return; }
     state.accessRules[el.dataset.rule] = state.accessRules[el.dataset.rule] || { public: false, allowed: [] };
     state.accessRules[el.dataset.rule].public = el.checked;
     markDirty();
@@ -2802,11 +3140,10 @@ function startApp(){
 
   function renderMatrix(){
     const rows = buildMatrixRows();
-    const contactLocked = !can.editContactRule();
     let thead = '<thead><tr><th class="admin-matrix-sticky">الشخص</th>';
     state.items.forEach((it, i) => { thead += `<th class="admin-matrix-head-wrap" title="${escHtml(it.name)}">${escHtml(it.name || it.id)}</th>`; });
     ACCESS_RULE_NAMES_CLIENT.forEach(name => {
-      const locked = name === 'contactActions' && contactLocked;
+      const locked = !can.editRule(name);
       thead += `<th${locked ? ' class="admin-matrix-locked"' : ''} title="${escHtml(ACCESS_RULE_LABELS[name])}">${escHtml(ACCESS_RULE_SHORT_LABELS[name])}${locked ? ' 🔒' : ''}</th>`;
     });
     thead += '</tr></thead>';
@@ -2825,7 +3162,7 @@ function startApp(){
       ACCESS_RULE_NAMES_CLIENT.forEach(name => {
         const rule = state.accessRules[name] || { allowed: [] };
         const checked = emailInList(rule.allowed, row.email) ? 'checked' : '';
-        const locked = name === 'contactActions' && contactLocked;
+        const locked = !can.editRule(name);
         tbody += `<td><input type="checkbox" data-matrix-rule="${name}" data-matrix-email="${escHtml(row.email)}" title="${escHtml(row.name)} — ${escHtml(ACCESS_RULE_LABELS[name])}" aria-label="${escHtml(row.name)} — ${escHtml(ACCESS_RULE_LABELS[name])}" ${checked} ${locked ? 'disabled' : ''}/></td>`;
       });
       tbody += '</tr>';
@@ -2842,7 +3179,7 @@ function startApp(){
       const item = state.items[parseInt(cb.dataset.matrixItem, 10)];
       if (item) toggleAllowed(item, email, cb.checked);
     } else if (cb.dataset.matrixRule){
-      if (cb.dataset.matrixRule === 'contactActions' && !can.editContactRule()) { cb.checked = !cb.checked; return; }
+      if (!can.editRule(cb.dataset.matrixRule)) { cb.checked = !cb.checked; return; }
       state.accessRules[cb.dataset.matrixRule] = state.accessRules[cb.dataset.matrixRule] || { public: false, allowed: [] };
       toggleAllowed(state.accessRules[cb.dataset.matrixRule], email, cb.checked);
     }
@@ -3069,7 +3406,7 @@ function startApp(){
 
   saveAllBtn.addEventListener('click', () => {
     const accessRules = Object.assign({}, state.accessRules);
-    if (!can.editContactRule()) delete accessRules.contactActions; // Level 3 never sends it
+    LEVEL3_LOCKED_RULES.forEach(name => { if (!can.editRule(name)) delete accessRules[name]; }); // Level 3 never sends these
     const payload = { items: state.items, accessRules: accessRules };
     if (can.manageAdmins()) payload.admins = state.admins;
     const changedOwnRole = can.manageAdmins() && !state.admins.some(a => a.email === state.myEmail && a.level === 1);
