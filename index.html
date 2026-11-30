@@ -290,6 +290,10 @@
   .contact-btn.whatsapp-btn{color:#166534; border-color:#bbf7d0;}
   .contact-btn.whatsapp-btn:hover{background:#25d366; border-color:#25d366; color:#fff;}
   .contact-btn-disabled{opacity:.35; cursor:not-allowed;}
+  /* No WhatsApp number on file: red button — WhatsApp opens with the
+     message ready and the sender picks the contact there. */
+  .contact-btn.whatsapp-btn.wa-no-number{color:#b91c1c; border-color:#fca5a5;}
+  .contact-btn.whatsapp-btn.wa-no-number:hover{background:#b91c1c; border-color:#b91c1c; color:#fff;}
   .contact-actions{flex-wrap:wrap; row-gap:3px;}
   .last-contact-badge{
     flex:0 0 100%; text-align:center; font-size:10.5px; color:var(--ink-soft); white-space:nowrap;
@@ -1940,8 +1944,9 @@ function normalizePhoneDigits(raw){
 // opens a plain tel: link; WhatsApp opens a small menu of the 3
 // pre-written templates (see WHATSAPP_TEMPLATES, set in
 // setupStudentStats) via the delegated click handlers set up by
-// initContactActions(). A student with no matching row in the
-// Contacts sheet gets disabled, greyed-out buttons instead of dead links.
+// initContactActions(). With no call number the call button is greyed
+// out; with no WhatsApp number the WhatsApp button turns red and opens
+// WhatsApp without a number, so the sender picks the contact there.
 // Small "آخر تواصل" (last contacted) indicator shown under a
 // student's call/WhatsApp buttons, built from the lastContact object
 // the server merges in (null when nobody's logged a contact for this
@@ -1974,9 +1979,9 @@ function renderContactActionsCell(s){
     ? `<button type="button" class="contact-btn whatsapp-btn" data-wa="${waDigits}" data-student="${encodeURIComponent(s.name)}" data-absences="${absencesCount}" data-total-weeks="${totalWeeksCount}" title="إرسال واتساب لولي الأمر" aria-label="إرسال واتساب لولي أمر ${s.name}">
          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>
        </button>`
-    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم واتساب مسجّل">
+    : `<button type="button" class="contact-btn whatsapp-btn wa-no-number" data-wa="" data-student="${encodeURIComponent(s.name)}" data-absences="${absencesCount}" data-total-weeks="${totalWeeksCount}" title="لا يوجد رقم واتساب مسجّل — اختر جهة الاتصال في واتساب" aria-label="إرسال واتساب (اختيار جهة الاتصال) لولي أمر ${s.name}">
          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>
-       </span>`;
+       </button>`;
   return `<div class="contact-actions">${callHtml}${waHtml}${renderLastContactBadge(s.lastContact)}</div>`;
 }
 
@@ -2047,6 +2052,12 @@ function safeLogContact(studentName, actionType, templateId, onDone){
   }
 }
 
+// wa.me link: to that number, or — with no number — WhatsApp opens with
+// the message ready and the sender picks the contact.
+function waLink(number, text){
+  return 'https://wa.me/' + (number || '') + '?text=' + encodeURIComponent(text);
+}
+
 let _waMenuEl = null;
 let _waTemplates = [];
 function ensureWaMenu(){
@@ -2062,13 +2073,13 @@ function ensureWaMenu(){
     const studentName = decodeURIComponent(el.dataset.student || '');
     const absences = el.dataset.absences || '';
     const totalWeeks = el.dataset.totalWeeks || '';
-    if(tpl && waNumber){
+    if(tpl){
       const text = tpl.text
         .replace(/\{name\}/g, studentName)
         .replace(/\{absences\}/g, String(absences))
         .replace(/\{totalWeeks\}/g, String(totalWeeks));
       safeLogContact(studentName, 'whatsapp', tpl.id);
-      window.open('https://wa.me/' + waNumber + '?text=' + encodeURIComponent(text), '_blank');
+      window.open(waLink(waNumber, text), '_blank');
     }
     el.classList.remove('open');
   });
@@ -2110,7 +2121,7 @@ function initContactActions(whatsappTemplates){
     menu.innerHTML = _waTemplates.map(t =>
       `<button type="button" class="wa-menu-item" data-tid="${t.id}">${t.label}</button>`
     ).join('') || '<div class="col-filter-empty">لا توجد رسائل معدة</div>';
-    menu.dataset.wa = btn.dataset.wa;
+    menu.dataset.wa = btn.dataset.wa || '';
     menu.dataset.student = btn.dataset.student;
     menu.dataset.absences = btn.dataset.absences || '';
     menu.dataset.totalWeeks = btn.dataset.totalWeeks || '';
@@ -2622,16 +2633,17 @@ function renderFinanceContactCell(s, tab){
     : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم اتصال مسجّل">${FIN_CALL_SVG}</span>`;
   const waHtml = waDigits
     ? `<button type="button" class="contact-btn whatsapp-btn" data-wa="${waDigits}" data-student="${logName}" data-msg-name="${encodeURIComponent(s.name)}" data-amount="${s.amount}" data-fin-tpl="${tab}" title="إرسال رسالة ${FIN_TABS[tab].label} لولي الأمر" aria-label="إرسال واتساب لولي أمر ${shown}">${FIN_WA_SVG}</button>`
-    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم واتساب مسجّل">${FIN_WA_SVG}</span>`;
+    : `<button type="button" class="contact-btn whatsapp-btn wa-no-number" data-wa="" data-student="${logName}" data-msg-name="${encodeURIComponent(s.name)}" data-amount="${s.amount}" data-fin-tpl="${tab}" title="لا يوجد رقم واتساب مسجّل — اختر جهة الاتصال في واتساب" aria-label="إرسال واتساب (اختيار جهة الاتصال) لولي أمر ${shown}">${FIN_WA_SVG}</button>`;
   return `<div class="contact-actions">${callHtml}${waHtml}${renderLastContactBadge(s.lastContact)}</div>`;
 }
 const FIN_TEMPLATE_ID = { arrears: 'finance_arrears', current: 'finance_current' };
 
-// WhatsApp button on a finance row → that tab's message, no menu.
+// WhatsApp button on a finance row → that tab's message, no menu. With
+// no number on file (red button) WhatsApp opens and the sender picks the contact.
 function sendFinanceWhatsApp(btn){
   const tpl = _financeTemplates[btn.dataset.finTpl];
-  const waNumber = btn.dataset.wa;
-  if(!tpl || !waNumber){
+  const waNumber = btn.dataset.wa || '';
+  if(!tpl){
     showShareToast('لا توجد رسالة معدّة لهذا التبويب.');
     return;
   }
@@ -2641,7 +2653,7 @@ function sendFinanceWhatsApp(btn){
     .replace(/\{name\}/g, msgName)
     .replace(/\{amount\}/g, amount);
   safeLogContact(decodeURIComponent(btn.dataset.student || ''), 'whatsapp', tpl.id || FIN_TEMPLATE_ID[btn.dataset.finTpl]);
-  window.open('https://wa.me/' + waNumber + '?text=' + encodeURIComponent(text), '_blank');
+  window.open(waLink(waNumber, text), '_blank');
 }
 
 function renderFinanceTable(list, tab, withContact){
