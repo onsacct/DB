@@ -1635,3 +1635,1835 @@ function setupAttendanceDashboard(dash){
       trendIconBg = 'rgba(21,128,61,0.12)';
       trendIconBorder = 'rgba(21,128,61,0.35)';
       trendIconHtml = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>`;
+    } else if (weekOverallPct !== null && prevWeekOverallPct !== null && weekOverallPct < prevWeekOverallPct) {
+      trendIconColor = '#b91c1c';
+      trendIconBg = '#fee2e2';
+      trendIconBorder = '#fecaca';
+      trendIconHtml = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>`;
+    } else {
+      trendIconColor = 'var(--green)';
+      trendIconBg = 'var(--paper-deep)';
+      trendIconBorder = 'var(--line)';
+      trendIconHtml = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+    }
+
+    const weekPctPillHtml = `
+      <div class="summary-pill">
+        <div>
+          <div class="pill-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"/></svg>
+            نسبة الحضور
+          </div>
+          <div class="pill-num">${weekOverallPct === null ? '—' : toArabicNum(weekOverallPct.toFixed(1)) + '%'}</div>
+          <div class="pill-sub">${weekOverallPct === null ? 'لا توجد بيانات لهذا الأسبوع' : formatWeekLabel(week)}</div>
+        </div>
+        <div class="pill-icon" style="background:${trendIconBg}; border-color:${trendIconBorder}; color:${trendIconColor};">
+          ${trendIconHtml}
+        </div>
+      </div>`;
+
+    const topClassPillHtml = `
+      <div class="summary-pill highlight">
+        <div>
+          <div class="pill-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            الأعلى حضوراً هذا الاسبوع
+          </div>
+          <div class="pill-num" style="color:var(--gold-soft); font-size:18px; line-height:1.3; margin-top:4px;">${weekTopClassCode ? classInfo[weekTopClassCode] : '—'}</div>
+          <div class="pill-sub">${weekTopClassCode ? (toArabicNum(weekTopRate.toFixed(1)) + '%') : 'لا توجد بيانات لهذا الأسبوع'}</div>
+        </div>
+        <div class="pill-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        </div>
+      </div>`;
+
+    if(!week || !week.data){
+      // Fully unrecorded week (0/8 classes) — both pills show "no data".
+      summaryBanner.innerHTML = `
+        <div class="summary-pill highlight" style="grid-column: span 2; justify-content:center; text-align:center; padding:18px;">
+          <div>
+            <div class="pill-label" style="justify-content:center; font-size:15px; margin-bottom:4px;">${formatWeekLabel(week)}</div>
+            <div class="pill-sub" style="font-size:13.5px;">لم تُسجّل بيانات الحضور لهذا الأسبوع بعد. يُرجى اختيار أسبوع آخر لعرض إحصائيات هذا الأسبوع تحديداً.</div>
+          </div>
+        </div>
+        ${weekPctPillHtml}
+        ${topClassPillHtml}
+      `;
+
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align:center; padding:28px; color:var(--ink-soft);">
+            لم تُسجّل بيانات حضور الفصول لهذا الأسبوع بعد.
+          </td>
+        </tr>`;
+
+      grid.innerHTML = `
+        <div class="empty-state-card" style="grid-column:1/-1;">
+          لم تُسجّل بيانات حضور الفصول لهذا الأسبوع بعد.
+        </div>`;
+      return;
+    }
+
+    // Which classes actually have a value this week — drives the
+    // full/partial split below (weekTopClassCode/weekTopRate for the ★
+    // badge were already computed above from the same recorded classes).
+    const recordedCodes = recordedCodesForWeek;
+    const isFullyRecorded = recordedCodes.length === classOrder.length;
+
+    let totalsPillsHtml;
+
+    if (isFullyRecorded) {
+      // All 8 classes reported — the registered denominator is trustworthy,
+      // so show the normal "إجمالي الحضور"/"إجمالي الغياب" pills.
+      const totalAttended = week.total;
+      const totalAbsent = Math.max(0, totalRegistered - totalAttended);
+      const overallPct = week.pct || Math.round((totalAttended / totalRegistered) * 1000) / 10;
+
+      totalsPillsHtml = `
+      <div class="summary-pill">
+        <div>
+          <div class="pill-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+            إجمالي الحضور
+          </div>
+          <div class="pill-num">${toArabicNum(totalAttended)} <span style="font-size:12px; font-weight:normal; font-family:'Tajawal'; color:var(--ink-soft);">طالباً</span></div>
+          <div class="pill-sub">من أصل ${toArabicNum(totalRegistered)} مسجّل</div>
+        </div>
+        <div class="pill-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+      </div>
+
+      <div class="summary-pill">
+        <div>
+          <div class="pill-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            إجمالي الغياب
+          </div>
+          <div class="pill-num" style="color:#a83232;">${toArabicNum(totalAbsent)} <span style="font-size:12px; font-weight:normal; font-family:'Tajawal'; color:var(--ink-soft);">طالباً</span></div>
+          <div class="pill-sub">نسبة الغياب: ${toArabicNum((100 - overallPct).toFixed(1))}%</div>
+        </div>
+        <div class="pill-icon" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </div>
+      </div>`;
+    } else {
+      // 1–7 of 8 recorded — same compact single-block layout as the fully
+      // unrecorded state (centered, no side icon column), just with a
+      // different message, so the banner's size/shape stays consistent
+      // across every state instead of growing for a badge grid.
+      const missingNames = classOrder
+        .filter(code => week.data[code] === null || week.data[code] === undefined)
+        .map(code => classInfo[code]);
+      totalsPillsHtml = `
+        <div class="summary-pill highlight" style="grid-column: span 2; justify-content:center; text-align:center; padding:18px;">
+          <div>
+            <div class="pill-label" style="justify-content:center; font-size:15px; margin-bottom:4px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
+              حالة تسجيل الفصول لهذا الأسبوع (${toArabicNum(recordedCodes.length)}/${toArabicNum(classOrder.length)})
+            </div>
+            <div class="pill-sub missing-classes">
+              <span class="missing-classes-label">لم يُسجَّل بعد:</span>
+              ${missingNames.map(n => `<span class="missing-class-chip" title="لم يُسجَّل بعد">${WARN_ICON}${n}</span>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    summaryBanner.innerHTML = `
+      ${totalsPillsHtml}
+      ${weekPctPillHtml}
+      ${topClassPillHtml}
+    `;
+
+    // Render Compact Table Body
+    tableBody.innerHTML = classOrder.map((code, idx) => {
+      const rawVal = week.data[code];
+      const isUnrecorded = (rawVal === null || rawVal === undefined);
+      const attended = isUnrecorded ? 0 : rawVal;
+      const cap = registered[code] || 1;
+      const absent = Math.max(0, cap - attended);
+      const pct = Math.round((attended / cap) * 100);
+      const isTop = !isUnrecorded && code === weekTopClassCode;
+
+      let statusMarkup = '';
+      if(isUnrecorded){
+        statusMarkup = `<span class="status-tag unrecorded">${WARN_ICON} غير مُسجَّل</span>`;
+      } else if(pct >= 95){
+        statusMarkup = `<span class="status-tag excellent">ممتاز</span>`;
+      } else if(pct >= 88){
+        statusMarkup = `<span class="status-tag vgood">جيد جداً</span>`;
+      } else {
+        statusMarkup = `<span class="status-tag attention">يحتاج متابعة</span>`;
+      }
+
+      return `
+        <tr class="${isUnrecorded ? 'unrecorded-row' : ''}" ${isTop ? 'style="background:rgba(180,135,43,0.06);"' : ''}>
+          <td class="cell-idx">${toArabicNum(idx + 1)}</td>
+          <td class="cell-class">
+            ${classInfo[code]}
+            ${isTop ? '<span style="color:var(--gold); margin-inline-start:4px; font-size:12px; font-weight:bold;">★ الأعلى</span>' : ''}
+            ${notesFlag(week, code)}
+          </td>
+          <td style="text-align:center; font-weight:600;">${toArabicNum(cap)}</td>
+          <td style="text-align:center; font-weight:700; color:${isUnrecorded ? '#9a3412' : 'var(--green)'};">${isUnrecorded ? '—' : toArabicNum(attended)}</td>
+          <td style="text-align:center; font-weight:600; color:${isUnrecorded ? '#9a3412' : (absent > 3 ? '#9b2c2c' : 'var(--ink-soft)')};">${isUnrecorded ? '—' : toArabicNum(absent)}</td>
+          <td>
+            ${isUnrecorded
+              ? `<span class="unrecorded-note">${WARN_ICON} لم تُدخل بيانات هذا الفصل بعد</span>`
+              : `<div class="prog-wrapper">
+                  <div class="prog-track">
+                    <div class="prog-bar" style="width:${pct}%; ${isTop ? 'background:linear-gradient(90deg,var(--gold),#e6c878);' : ''}"></div>
+                  </div>
+                  <span class="prog-pct">${toArabicNum(pct)}%</span>
+                </div>`}
+          </td>
+          <td style="text-align:center;">${statusMarkup}</td>
+        </tr>
+      `;
+    }).join('');
+
+    // Render Alternative Card View
+    grid.innerHTML = classOrder.map(code => {
+      const rawVal = week.data[code];
+      const isUnrecorded = (rawVal === null || rawVal === undefined);
+      const attended = isUnrecorded ? 0 : rawVal;
+      const cap = registered[code] || 1;
+      const absent = Math.max(0, cap - attended);
+      const pct = Math.round((attended / cap) * 100);
+      const isTop = !isUnrecorded && code === weekTopClassCode;
+
+      let statusMarkup = '';
+      if(isUnrecorded){
+        statusMarkup = `<span class="status-tag unrecorded">${WARN_ICON} غير مُسجَّل</span>`;
+      } else if(pct >= 95){
+        statusMarkup = `<span class="status-tag excellent">ممتاز</span>`;
+      } else if(pct >= 88){
+        statusMarkup = `<span class="status-tag vgood">جيد جداً</span>`;
+      } else {
+        statusMarkup = `<span class="status-tag attention">يحتاج متابعة</span>`;
+      }
+
+      const barStyle = isUnrecorded
+        ? 'width:100%; background:repeating-linear-gradient(45deg,#e08a5c,#e08a5c 5px,#f3c9ab 5px,#f3c9ab 10px);'
+        : `width:${pct}%; ${isTop ? 'background:linear-gradient(90deg,var(--gold),#e6c878);' : ''}`;
+
+      return `
+        <div class="class-card ${isUnrecorded ? 'unrecorded-card' : ''}" ${isTop ? 'style="border-color:var(--gold); background:rgba(255,255,255,0.9);"' : ''}>
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="class-name">${classInfo[code]}</div>
+              </div>
+              <div class="card-tags">${notesFlag(week, code)}${statusMarkup}</div>
+            </div>
+            <div class="class-figures">
+              <div>
+                <span class="attended">${isUnrecorded ? '—' : toArabicNum(attended)}</span>
+                <span class="over">/ ${toArabicNum(cap)} مسجّل</span>
+              </div>
+              ${isUnrecorded ? '' : `<span class="rate">${toArabicNum(pct)}%</span>`}
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="${barStyle}"></div>
+            </div>
+          </div>
+          <div class="card-footer-info">
+            <span>${isUnrecorded ? `${WARN_ICON} لم تُدخل بيانات هذا الفصل بعد` : `الغياب: <b style="color:${absent > 3 ? '#9b2c2c' : 'inherit'};">${toArabicNum(absent)}</b> طالب`}</span>
+            ${isTop ? '<span style="color:var(--gold); font-weight:700;">★ الأعلى حضوراً</span>' : (isUnrecorded ? '' : '<span>نسبة الحضور الأسبوعي</span>')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  weekSelect.addEventListener('change', renderDashboard);
+  renderDashboard();
+}
+
+// ===================== Student Stats Section =====================
+// Gated independently of the attendance dashboard above — a user can be
+// authorized for one, both, or neither. SERVER_DATA.studentStats is null
+// unless the signed-in user is authorized for STUDENT_STATS_ACCESS.
+function renderClassRankTable(list){
+  if(!list || !list.length){
+    return `<div class="empty-state-card">لا توجد بيانات فصول متاحة بعد.</div>`;
+  }
+  const rows = list.map((c, i) => {
+    const isTop = i === 0;
+    const isLowest = i === list.length - 1 && list.length > 1;
+    return `
+      <tr ${isTop ? 'style="background:rgba(180,135,43,0.06);"' : ''}>
+        <td class="cell-idx">${toArabicNum(i + 1)}</td>
+        <td class="cell-class">
+          ${c.name}
+          ${isTop ? '<span style="color:var(--gold); margin-inline-start:4px; font-size:12px; font-weight:bold;">★ الأعلى</span>' : ''}
+          ${isLowest ? '<span style="color:#9b2c2c; margin-inline-start:4px; font-size:12px; font-weight:bold;">▼ الأدنى</span>' : ''}
+        </td>
+        <td style="text-align:center; font-weight:700; color:var(--green);">${toArabicNum(c.present)}</td>
+        <td style="text-align:center; font-weight:600; color:${c.absent > 3 ? '#9b2c2c' : 'var(--ink-soft)'};">${toArabicNum(c.absent)}</td>
+        <td>
+          <div class="prog-wrapper">
+            <div class="prog-track"><div class="prog-bar" style="width:${Math.round(c.rate)}%; ${isTop ? 'background:linear-gradient(90deg,var(--gold),#e6c878);' : ''}"></div></div>
+            <span class="prog-pct">${toArabicNum(c.rate.toFixed(1))}%</span>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+  return `
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr>
+          <th class="cell-idx">م</th>
+          <th>الفصل الدراسي</th>
+          <th style="text-align:center;">الحضور</th>
+          <th style="text-align:center;">الغياب</th>
+          <th style="min-width:180px;">نسبة الحضور</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+// Normalizes a phone number (as typed in the Contacts sheet — local
+// "05XXXXXXXX", with spaces/dashes, with or without a leading +/00,
+// etc.) into plain digits with a Saudi country code, suitable for a
+// tel: link (prefixed with "+") or a wa.me link (no "+"). Returns ''
+// when there's nothing usable.
+function normalizePhoneDigits(raw){
+  if(!raw) return '';
+  let digits = String(raw).replace(/[^\d]/g, '');
+  if(!digits) return '';
+  if(digits.startsWith('00')) digits = digits.slice(2);
+  if(digits.startsWith('0')) digits = '966' + digits.slice(1);
+  else if(!digits.startsWith('966') && digits.length === 9) digits = '966' + digits;
+  return digits;
+}
+
+// Builds the "اتصال / واتساب" actions cell for one student row. Call
+// opens a plain tel: link; WhatsApp opens a small menu of the 3
+// pre-written templates (see WHATSAPP_TEMPLATES, set in
+// setupStudentStats) via the delegated click handlers set up by
+// initContactActions(). With no call number the call button is greyed
+// out; with no WhatsApp number the WhatsApp button turns red and opens
+// WhatsApp without a number, so the sender picks the contact there.
+// Small "آخر تواصل" (last contacted) indicator shown under a
+// student's call/WhatsApp buttons, built from the lastContact object
+// the server merges in (null when nobody's logged a contact for this
+// student yet, or when the viewer isn't authorized for contact
+// actions at all — in which case the whole actions cell is already
+// omitted upstream).
+function renderLastContactBadge(lastContact){
+  if(!lastContact) return '';
+  const d = new Date(lastContact.timestamp);
+  const dateStr = isNaN(d.getTime()) ? '' : toArabicNum(d.getDate()) + '/' + toArabicNum(d.getMonth() + 1);
+  const icon = lastContact.actionType === 'whatsapp' ? '💬' : '📞';
+  const who = lastContact.email ? (' — ' + lastContact.email) : '';
+  const title = 'آخر تواصل' + who + (dateStr ? (' — ' + dateStr) : '');
+  return `<div class="last-contact-badge" title="${title}">${icon}${dateStr ? ' ' + dateStr : ''}</div>`;
+}
+
+function renderContactActionsCell(s){
+  const callDigits = normalizePhoneDigits(s.callNumber);
+  const waDigits = normalizePhoneDigits(s.whatsappNumber);
+  const callHtml = callDigits
+    ? `<button type="button" class="contact-btn call-btn" data-tel="+${callDigits}" data-student="${encodeURIComponent(s.name)}" title="اتصال بولي الأمر" aria-label="اتصال بولي أمر ${s.name}">
+         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.5 2.5.8 3.8.8.6 0 1 .4 1 1v3.5c0 .6-.4 1-1 1C10.6 21.3 2.7 13.4 2.7 2.8c0-.6.4-1 1-1H7.2c.6 0 1 .4 1 1 0 1.3.3 2.6.8 3.8.1.4.1.8-.2 1.1L6.6 10.8z"/></svg>
+       </button>`
+    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم اتصال مسجّل">
+         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.5 2.5.8 3.8.8.6 0 1 .4 1 1v3.5c0 .6-.4 1-1 1C10.6 21.3 2.7 13.4 2.7 2.8c0-.6.4-1 1-1H7.2c.6 0 1 .4 1 1 0 1.3.3 2.6.8 3.8.1.4.1.8-.2 1.1L6.6 10.8z"/></svg>
+       </span>`;
+  const absencesCount = (typeof s.absent === 'number') ? s.absent : '';
+  const totalWeeksCount = Array.isArray(s.weekTags) ? s.weekTags.length : '';
+  const waHtml = waDigits
+    ? `<button type="button" class="contact-btn whatsapp-btn" data-wa="${waDigits}" data-student="${encodeURIComponent(s.name)}" data-absences="${absencesCount}" data-total-weeks="${totalWeeksCount}" title="إرسال واتساب لولي الأمر" aria-label="إرسال واتساب لولي أمر ${s.name}">
+         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>
+       </button>`
+    : `<button type="button" class="contact-btn whatsapp-btn wa-no-number" data-wa="" data-student="${encodeURIComponent(s.name)}" data-absences="${absencesCount}" data-total-weeks="${totalWeeksCount}" title="لا يوجد رقم واتساب مسجّل — اختر جهة الاتصال في واتساب" aria-label="إرسال واتساب (اختيار جهة الاتصال) لولي أمر ${s.name}">
+         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>
+       </button>`;
+  return `<div class="contact-actions">${callHtml}${waHtml}${renderLastContactBadge(s.lastContact)}</div>`;
+}
+
+function renderStudentTable(list, classInfo, metricKey, metricLabel, opts){
+  opts = opts || {};
+  if(!list || !list.length){
+    return `<div class="empty-state-card">لا توجد بيانات لعرضها حالياً.</div>`;
+  }
+  // Column 1 is a plain serial number (1, 2, 3...) fixed to render order —
+  // not a tie-aware rank/badge. It's baked into the HTML once here, so a
+  // column filter hiding rows afterward never renumbers what's left.
+  const rows = list.map((s, i) => {
+    const metricVal = s[metricKey];
+    const metricColor = opts.danger ? '#9b2c2c' : 'var(--green)';
+    const actionsCell = opts.contactButtons ? `<td style="text-align:center;">${renderContactActionsCell(s)}</td>` : '';
+    return `
+      <tr>
+        <td style="text-align:center; width:44px;"><span class="rank-badge">${toArabicNum(i + 1)}</span></td>
+        <td class="cell-class">${s.name}</td>
+        <td style="text-align:center;">${(classInfo && classInfo[s.classCode]) || s.classCode}</td>
+        <td style="text-align:center; font-weight:700; color:${metricColor};">${toArabicNum(metricVal)}</td>
+        ${actionsCell}
+      </tr>`;
+  }).join('');
+  const actionsHeader = opts.contactButtons ? `<th class="no-filter" style="text-align:center; width:84px;">الإجراءات</th>` : '';
+  return `
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr>
+          <th style="width:44px; text-align:center;">#</th>
+          <th>اسم الطالب</th>
+          <th style="text-align:center;">الفصل</th>
+          <th style="text-align:center;">${metricLabel}</th>
+          ${actionsHeader}
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+// Delegated handling for the call/WhatsApp buttons added by
+// renderContactActionsCell(). Call buttons are plain tel: links and
+// need no JS. WhatsApp buttons open a small floating menu listing the
+// 3 pre-written templates; picking one opens wa.me with that template
+// (with {name} filled in) pre-filled as the message text. Wired once,
+// globally — safe to call again on re-render since it only attaches
+// listeners to document/body, not to the (re-created) table rows.
+// Fire-and-forget call to the server's contact log (see
+// logContactAction in Code.gs). onDone (optional) runs exactly once,
+// whether the write succeeded or failed — callers use it to delay a
+// tel:/wa.me navigation until AFTER the log call actually reaches the
+// server. This matters for the call button specifically: a tel: link
+// hands off to the phone's dialer app immediately, which on mobile
+// can suspend/kill the page before a fire-and-forget request
+// finishes — so for "call", log first, navigate after, rather than
+// firing both at once and hoping the request outruns the navigation.
+function safeLogContact(studentName, actionType, templateId, onDone){
+  let finished = false;
+  const done = () => { if(!finished){ finished = true; if(onDone) onDone(); } };
+  try {
+    serverRun
+      .withSuccessHandler(() => done())
+      .withFailureHandler(err => { console.warn('Contact log write failed:', err); done(); })
+      .logContactAction(studentName, actionType, templateId || '');
+  } catch(err) {
+    console.warn('Contact log write failed:', err);
+    done();
+  }
+}
+
+// wa.me link: to that number, or — with no number — WhatsApp opens with
+// the message ready and the sender picks the contact.
+function waLink(number, text){
+  return 'https://wa.me/' + (number || '') + '?text=' + encodeURIComponent(text);
+}
+
+let _waMenuEl = null;
+let _waTemplates = [];
+function ensureWaMenu(){
+  if(_waMenuEl) return _waMenuEl;
+  const el = document.createElement('div');
+  el.className = 'wa-menu';
+  document.body.appendChild(el);
+  el.addEventListener('click', (e) => {
+    const btn = e.target.closest('.wa-menu-item');
+    if(!btn) return;
+    const tpl = _waTemplates.find(t => t.id === btn.dataset.tid);
+    const waNumber = el.dataset.wa;
+    const studentName = decodeURIComponent(el.dataset.student || '');
+    const absences = el.dataset.absences || '';
+    const totalWeeks = el.dataset.totalWeeks || '';
+    if(tpl){
+      const text = tpl.text
+        .replace(/\{name\}/g, studentName)
+        .replace(/\{absences\}/g, String(absences))
+        .replace(/\{totalWeeks\}/g, String(totalWeeks));
+      safeLogContact(studentName, 'whatsapp', tpl.id);
+      window.open(waLink(waNumber, text), '_blank');
+    }
+    el.classList.remove('open');
+  });
+  document.addEventListener('click', (e) => {
+    if(el.classList.contains('open') && !el.contains(e.target) && !e.target.closest('.whatsapp-btn')){
+      el.classList.remove('open');
+    }
+  });
+  window.addEventListener('resize', () => el.classList.remove('open'));
+  _waMenuEl = el;
+  return el;
+}
+
+// whatsappTemplates = the «الأعلى غياباً» menu; null leaves it as it is
+// (the finance tabs call this only to wire the clicks).
+function initContactActions(whatsappTemplates){
+  if(whatsappTemplates) _waTemplates = whatsappTemplates;
+  if(document.body.dataset.contactActionsWired) return;
+  document.body.dataset.contactActionsWired = '1';
+  // Call button: logs first, THEN navigates to tel: — not the other
+  // way around, so the dialer handoff can't cut the log request off
+  // mid-flight (see safeLogContact's comment). A slow/failed log
+  // still calls the tel: link right after, it just doesn't jump the
+  // queue ahead of it.
+  document.addEventListener('click', (e) => {
+    const callBtn = e.target.closest('.call-btn');
+    if(!callBtn) return;
+    const tel = callBtn.dataset.tel;
+    const studentName = decodeURIComponent(callBtn.dataset.student || '');
+    safeLogContact(studentName, 'call', callBtn.dataset.ctx || '', () => {
+      if(tel) window.location.href = 'tel:' + tel;
+    });
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.whatsapp-btn');
+    if(!btn) return;
+    if(btn.dataset.finTpl){ sendFinanceWhatsApp(btn); return; } // finance tabs: one message per tab, no menu
+    const menu = ensureWaMenu();
+    menu.innerHTML = _waTemplates.map(t =>
+      `<button type="button" class="wa-menu-item" data-tid="${t.id}">${t.label}</button>`
+    ).join('') || '<div class="col-filter-empty">لا توجد رسائل معدة</div>';
+    menu.dataset.wa = btn.dataset.wa || '';
+    menu.dataset.student = btn.dataset.student;
+    menu.dataset.absences = btn.dataset.absences || '';
+    menu.dataset.totalWeeks = btn.dataset.totalWeeks || '';
+    const rect = btn.getBoundingClientRect();
+    menu.style.top = (window.scrollY + rect.bottom + 6) + 'px';
+    menu.style.left = (window.scrollX + rect.left) + 'px';
+    menu.classList.add('open');
+  });
+}
+
+// "بالتفصيل" — every student, every recorded week, as حاضر/غائب/— tags.
+// weekCount is the widest per-student record trail across all classes;
+// a student with fewer submitted weeks than that gets "—" (not yet
+// recorded) padding out the remaining columns.
+function renderDetailTable(list, classInfo, weekCount){
+  if(!list || !list.length){
+    return `<div class="empty-state-card">لا توجد بيانات لعرضها حالياً.</div>`;
+  }
+  const weekHeaders = Array.from({ length: weekCount }, (_, w) =>
+    `<th style="text-align:center; white-space:nowrap;">الأسبوع ${toArabicNum(w + 1)}</th>`
+  ).join('');
+  const rows = list.map((s, i) => {
+    const weekCells = Array.from({ length: weekCount }, (_, w) => {
+      const tag = s.weekTags[w];
+      if(tag === 'present') return `<td style="text-align:center;"><span class="week-tag present">حاضر</span></td>`;
+      if(tag === 'absent') return `<td style="text-align:center;"><span class="week-tag absent">غائب</span></td>`;
+      return `<td style="text-align:center;"><span class="week-tag unrecorded">—</span></td>`;
+    }).join('');
+    return `
+      <tr>
+        <td class="cell-idx">${toArabicNum(i + 1)}</td>
+        <td class="cell-class">${s.name}</td>
+        <td style="text-align:center;">${(classInfo && classInfo[s.classCode]) || s.classCode}</td>
+        ${weekCells}
+      </tr>`;
+  }).join('');
+  return `
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr>
+          <th class="cell-idx">م</th>
+          <th>اسم الطالب</th>
+          <th style="text-align:center;">الفصل</th>
+          ${weekHeaders}
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+// Adds a per-column filter row under a table's header — each column gets
+// a dropdown of checkboxes listing that column's distinct values (like a
+// spreadsheet's column filter), rather than a free-text box. Selecting
+// one or more values keeps only matching rows for that column; columns
+// combine with AND. Safe to call on an empty-state card (no table).
+// opts (optional, used by «التفاصيل المالية»):
+//   extraFilter(row) → false hides the row (search box, class dropdown)
+//   onApplied(visibleRows) → runs after every filter change (totals)
+// containerEl._applyFilters() re-runs the filters (after sorting, etc.).
+// A header marked data-filter-sort="num" lists its values in number order.
+function attachColumnFilters(containerEl, opts){
+  opts = opts || {};
+  const table = containerEl.querySelector('table.data-table');
+  if(!table) return;
+  const headRow = table.querySelector('thead tr');
+  const tbody = table.querySelector('tbody');
+  if(!headRow || !tbody) return;
+  const colCount = headRow.children.length;
+  const dataRows = Array.from(tbody.querySelectorAll('tr'));
+
+  function cellText(row, i){
+    const cell = row.children[i];
+    return cell ? cell.textContent.trim().replace(/\s+/g, ' ') : '';
+  }
+
+  // Distinct values per column, taken from the rendered cells themselves.
+  const colValues = [];
+  for(let i = 0; i < colCount; i++){
+    const set = new Set();
+    dataRows.forEach(row => { const t = cellText(row, i); if(t) set.add(t); });
+    const numeric = headRow.children[i].dataset.filterSort === 'num';
+    const asNumber = v => parseFloat(String(v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g, '').replace('٫', '.')) || 0;
+    colValues.push(Array.from(set).sort(numeric ? (a, b) => asNumber(a) - asNumber(b) : (a, b) => a.localeCompare(b, 'ar')));
+  }
+  const activeFilters = colValues.map(() => new Set()); // empty set = no filter on that column
+
+  const filterRow = document.createElement('tr');
+  filterRow.className = 'filter-row';
+  const allBtns = [];
+  const allPanels = [];
+
+  function closeAllPanels(){
+    allPanels.forEach(p => { if(p) p.classList.remove('open'); });
+    allBtns.forEach(b => { if(b) b.classList.remove('open'); });
+  }
+
+  function updateButtonLabel(i){
+    const count = activeFilters[i].size;
+    const labelEl = allBtns[i].querySelector('.col-filter-btn-label');
+    if(count === 0){ labelEl.textContent = 'الكل'; allBtns[i].classList.remove('active'); }
+    else { labelEl.textContent = count + ' محدد'; allBtns[i].classList.add('active'); }
+  }
+
+  function applyFilters(){
+    let visibleCount = 0;
+    const visibleRows = [];
+    dataRows.forEach(row => {
+      let matches = opts.extraFilter ? opts.extraFilter(row) !== false : true;
+      for(let i = 0; matches && i < colCount; i++){
+        if(activeFilters[i].size === 0) continue;
+        if(!activeFilters[i].has(cellText(row, i))){ matches = false; break; }
+      }
+      row.style.display = matches ? '' : 'none';
+      if(matches){ visibleCount++; visibleRows.push(row); }
+    });
+    // Renumber column 0 to a gap-free 1,2,3... over whatever is currently
+    // visible (in on-screen order, so it also follows a re-sort), so a
+    // filter never leaves the serial numbers skipping.
+    let serial = 0;
+    Array.from(tbody.children).forEach(row => {
+      if(row.style.display === 'none' || dataRows.indexOf(row) === -1) return;
+      serial++;
+      const firstCell = row.children[0];
+      if(!firstCell) return;
+      const badgeEl = firstCell.querySelector('.rank-badge');
+      (badgeEl || firstCell).textContent = toArabicNum(serial);
+    });
+    let noResultsRow = tbody.querySelector('.no-filter-results');
+    if(visibleCount === 0){
+      if(!noResultsRow){
+        noResultsRow = document.createElement('tr');
+        noResultsRow.className = 'no-filter-results';
+        const td = document.createElement('td');
+        td.colSpan = colCount;
+        td.textContent = 'لا توجد نتائج مطابقة لعوامل التصفية.';
+        noResultsRow.appendChild(td);
+        tbody.appendChild(noResultsRow);
+      }
+      noResultsRow.style.display = '';
+    } else if(noResultsRow){
+      noResultsRow.style.display = 'none';
+    }
+    if(opts.onApplied) opts.onApplied(visibleRows);
+  }
+  containerEl._applyFilters = applyFilters;
+
+  for(let i = 0; i < colCount; i++){
+    // Column 0 is always a serial/rank number (م, #) — not a real
+    // attribute of the row, so it gets no filter widget at all. Any
+    // column whose header is marked "no-filter" (e.g. the call/WhatsApp
+    // actions column) is skipped the same way — its cells hold buttons,
+    // not a filterable value.
+    if(i === 0 || headRow.children[i].classList.contains('no-filter')){
+      filterRow.appendChild(document.createElement('td'));
+      allBtns.push(null);
+      allPanels.push(null);
+      continue;
+    }
+    const headerText = (headRow.children[i].textContent || '').trim();
+    const td = document.createElement('td');
+    const wrap = document.createElement('div');
+    wrap.className = 'col-filter-wrap';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'col-filter-btn';
+    btn.setAttribute('aria-label', 'تصفية عمود ' + headerText);
+    btn.innerHTML = `<span class="col-filter-btn-label">الكل</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+
+    const panel = document.createElement('div');
+    panel.className = 'col-filter-panel';
+
+    const values = colValues[i];
+    if(values.length === 0){
+      panel.innerHTML = '<div class="col-filter-empty">لا توجد قيم</div>';
+    } else {
+      // Search box — narrows which checklist options are shown (not
+      // which rows are selected), so it works alongside the checkboxes
+      // rather than replacing them: type to find a value in a long
+      // list, then check it (or "تحديد الكل" to select every value
+      // currently matching the search).
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'col-filter-search-wrap';
+      const searchInput = document.createElement('input');
+      searchInput.type = 'text';
+      searchInput.className = 'col-filter-search';
+      searchInput.placeholder = 'بحث...';
+      searchWrap.appendChild(searchInput);
+      panel.appendChild(searchWrap);
+
+      const optionsWrap = document.createElement('div');
+      optionsWrap.className = 'col-filter-options';
+      const optionRows = []; // { el, val, normalized }
+      values.forEach(val => {
+        const label = document.createElement('label');
+        label.className = 'col-filter-option';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = val;
+        cb.addEventListener('change', () => {
+          if(cb.checked) activeFilters[i].add(val);
+          else activeFilters[i].delete(val);
+          updateButtonLabel(i);
+          applyFilters();
+        });
+        const span = document.createElement('span');
+        span.textContent = val;
+        label.appendChild(cb);
+        label.appendChild(span);
+        optionsWrap.appendChild(label);
+        optionRows.push({ el: label, val: val, normalized: val.toLowerCase() });
+      });
+      panel.appendChild(optionsWrap);
+
+      let noMatchRow = null;
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        let anyVisible = false;
+        optionRows.forEach(row => {
+          const matches = !q || row.normalized.includes(q);
+          row.el.classList.toggle('search-hidden', !matches);
+          if(matches) anyVisible = true;
+        });
+        if(!anyVisible){
+          if(!noMatchRow){
+            noMatchRow = document.createElement('div');
+            noMatchRow.className = 'col-filter-empty';
+            noMatchRow.textContent = 'لا توجد نتائج مطابقة';
+            optionsWrap.appendChild(noMatchRow);
+          }
+          noMatchRow.style.display = '';
+        } else if(noMatchRow){
+          noMatchRow.style.display = 'none';
+        }
+      });
+      searchInput.addEventListener('click', (e) => e.stopPropagation());
+
+      const actions = document.createElement('div');
+      actions.className = 'col-filter-actions';
+      const selectAllBtn = document.createElement('button');
+      selectAllBtn.type = 'button';
+      selectAllBtn.textContent = 'تحديد الكل';
+      selectAllBtn.addEventListener('click', () => {
+        // Only the values currently matching the search box — with no
+        // search text, that's every value, same as before.
+        optionRows.forEach(row => {
+          if(row.el.classList.contains('search-hidden')) return;
+          const cb = row.el.querySelector('input[type=checkbox]');
+          cb.checked = true;
+          activeFilters[i].add(cb.value);
+        });
+        updateButtonLabel(i);
+        applyFilters();
+      });
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.textContent = 'مسح';
+      clearBtn.addEventListener('click', () => {
+        panel.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = false; });
+        activeFilters[i].clear();
+        updateButtonLabel(i);
+        applyFilters();
+      });
+      actions.appendChild(selectAllBtn);
+      actions.appendChild(clearBtn);
+      panel.appendChild(actions);
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !panel.classList.contains('open');
+      closeAllPanels();
+      if(willOpen){
+        panel.classList.add('open');
+        btn.classList.add('open');
+        const searchInput = panel.querySelector('.col-filter-search');
+        if(searchInput){ searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); searchInput.focus(); }
+      }
+    });
+    panel.addEventListener('click', (e) => e.stopPropagation());
+
+    wrap.appendChild(btn);
+    wrap.appendChild(panel);
+    td.appendChild(wrap);
+    filterRow.appendChild(td);
+    allBtns.push(btn);
+    allPanels.push(panel);
+  }
+
+  table.querySelector('thead').appendChild(filterRow);
+  document.addEventListener('click', closeAllPanels);
+}
+
+function csvEscape(val){
+  const s = String(val === null || val === undefined ? '' : val);
+  if(/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+// Exports exactly what's on screen — only currently visible rows, so an
+// active column filter is respected automatically. Reads the real header
+// row (the first <tr> in <thead> — the filter-input row is the second)
+// and every non-hidden <tbody> row, straight from the rendered table.
+function exportTableToCsv(table, filenameBase){
+  const headRow = table.querySelector('thead tr');
+  if(!headRow) return;
+  const headers = Array.from(headRow.children).map(th => (th.textContent || '').trim());
+  const rows = Array.from(table.querySelectorAll('tbody tr'))
+    .filter(tr => tr.style.display !== 'none' && !tr.classList.contains('no-filter-results'))
+    .map(tr => Array.from(tr.children).map(td => (td.textContent || '').trim().replace(/\s+/g, ' ')));
+
+  if(rows.length === 0){
+    alert('لا توجد صفوف ظاهرة للتصدير — تحقق من عوامل التصفية.');
+    return;
+  }
+
+  const csvContent = [headers, ...rows].map(r => r.map(csvEscape).join(',')).join('\r\n');
+  // Leading BOM so Excel opens the Arabic text as UTF-8 instead of guessing wrong.
+  const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const ts = new Date().toISOString().slice(0, 10);
+  a.download = filenameBase + '-' + ts + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Adds the "تصدير CSV" toolbar above a rendered table. No-op on an
+// empty-state card (no table to export).
+function attachExportButton(containerEl, filenameBase){
+  const table = containerEl.querySelector('table.data-table');
+  const wrapper = containerEl.querySelector('.table-container');
+  if(!table || !wrapper) return;
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'panel-toolbar';
+  toolbar.innerHTML = `
+    <button type="button" class="export-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      تصدير CSV
+    </button>`;
+  wrapper.parentNode.insertBefore(toolbar, wrapper);
+  toolbar.querySelector('.export-btn').addEventListener('click', () => exportTableToCsv(table, filenameBase));
+}
+
+function setupStudentStats(stats){
+  const { classInfo, classLeaderboard, topStudents, lowestStudents, perfectAttendance, needsFollowUp, detailed, weekCount, whatsappTemplates, contactActionsAllowed } = stats;
+  initContactActions(whatsappTemplates);
+
+  // Accordion toggle
+  const cat = document.getElementById('studentStatsCollapseCat');
+  const head = document.getElementById('studentStatsCatHead');
+  head.addEventListener('click', () => {
+    const isOpen = cat.classList.contains('open');
+    cat.classList.toggle('open', !isOpen);
+    head.setAttribute('aria-expanded', String(!isOpen));
+  });
+
+  // Tab switcher
+  const tabs = Array.from(document.querySelectorAll('#statsTabs .stats-tab-btn'));
+  const panelIds = {
+    classRank: 'statsPanel-classRank', top: 'statsPanel-top', lowest: 'statsPanel-lowest',
+    perfect: 'statsPanel-perfect', followup: 'statsPanel-followup', detail: 'statsPanel-detail'
+  };
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      Object.values(panelIds).forEach(id => { document.getElementById(id).style.display = 'none'; });
+      document.getElementById(panelIds[btn.dataset.panel]).style.display = 'block';
+    });
+  });
+
+  // KPI summary row
+  const topClass = classLeaderboard[0];
+  const lowestClass = classLeaderboard.length > 1 ? classLeaderboard[classLeaderboard.length - 1] : null;
+  document.getElementById('statsSummaryBanner').innerHTML = `
+    <div class="summary-pill highlight">
+      <div>
+        <div class="pill-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          أعلى فصل حضوراً
+        </div>
+        <div class="pill-num" style="color:var(--gold-soft); font-size:17px; line-height:1.3; margin-top:4px;">${topClass ? topClass.name : '—'}</div>
+        <div class="pill-sub">${topClass ? toArabicNum(topClass.rate.toFixed(1)) + '%' : 'لا توجد بيانات بعد'}</div>
+      </div>
+      <div class="pill-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      </div>
+    </div>
+    <div class="summary-pill">
+      <div>
+        <div class="pill-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
+          أدنى فصل حضوراً
+        </div>
+        <div class="pill-num" style="color:#9b2c2c; font-size:17px; line-height:1.3; margin-top:4px;">${lowestClass ? lowestClass.name : '—'}</div>
+        <div class="pill-sub">${lowestClass ? toArabicNum(lowestClass.rate.toFixed(1)) + '%' : 'لا توجد بيانات بعد'}</div>
+      </div>
+      <div class="pill-icon" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </div>
+    </div>
+    <div class="summary-pill">
+      <div>
+        <div class="pill-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+          حضور مثالي
+        </div>
+        <div class="pill-num">${toArabicNum(perfectAttendance.length)}</div>
+        <div class="pill-sub">طالباً بدون أي غياب</div>
+      </div>
+      <div class="pill-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+    </div>
+    <div class="summary-pill">
+      <div>
+        <div class="pill-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
+          بحاجة إلى متابعة
+        </div>
+        <div class="pill-num" style="color:#9b2c2c;">${toArabicNum(needsFollowUp.length)}</div>
+        <div class="pill-sub">غياب متتالٍ</div>
+      </div>
+      <div class="pill-icon" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
+      </div>
+    </div>
+  `;
+
+  // Panels — each wrapped on its own so a problem in one list (e.g. a
+  // field the backend didn't send) can't blank out the panels after it.
+  // On failure the panel shows a plain notice instead of staying empty
+  // with no explanation, and the error is logged to the console.
+  function renderPanel(panelId, fn, filenameBase, opts){
+    opts = opts || {};
+    const el = document.getElementById(panelId);
+    try {
+      el.innerHTML = fn();
+      if(!opts.noFilters) attachColumnFilters(el); // no-op if the panel rendered an empty-state card
+      attachExportButton(el, filenameBase);
+    } catch (err) {
+      console.error('Student stats panel "' + panelId + '" failed to render:', err);
+      el.innerHTML =
+        '<div class="empty-state-card">تعذّر عرض هذه القائمة (خطأ في البيانات الواردة من الخادم). افتح أدوات المطوّر (Console) لمعرفة التفاصيل.</div>';
+    }
+  }
+
+  // "ترتيب الفصول" has only 8 rows (one per class) — no filter needed.
+  renderPanel('statsPanel-classRank', () => renderClassRankTable(classLeaderboard), 'ترتيب-الفصول', { noFilters: true });
+  renderPanel('statsPanel-top', () => renderStudentTable(topStudents, classInfo, 'present', 'عدد الحضور', {}), 'الأعلى-حضوراً');
+  renderPanel('statsPanel-lowest', () => renderStudentTable(lowestStudents, classInfo, 'absent', 'عدد الغياب', { danger: true, contactButtons: !!contactActionsAllowed }), 'الأعلى-غياباً');
+  renderPanel('statsPanel-perfect', () => renderStudentTable(perfectAttendance, classInfo, 'present', 'عدد الحضور', {}), 'الحضور-المثالي');
+  renderPanel('statsPanel-followup', () => renderStudentTable(needsFollowUp, classInfo, 'streak', 'غياب متتالٍ', { danger: true }), 'بحاجة-إلى-متابعة');
+  renderPanel('statsPanel-detail', () => renderDetailTable(detailed, classInfo, weekCount), 'بالتفصيل');
+}
+
+// ============================================================
+// «التفاصيل المالية» — tabs «المتأخرات» and «رسوم العام الحالي».
+// The server sends this only to people ticked under financeDetails;
+// phone numbers, "آخر تواصل" and the two messages only to people also
+// ticked under contactActions.
+// Each tab: totals, search, class filter, sort, column filters, CSV
+// export, and call / WhatsApp buttons (WhatsApp opens straight away
+// with that tab's own message — {name} and {amount} filled in).
+// ============================================================
+const FIN_TABS = {
+  arrears: { key: 'arrears', label: 'المتأخرات', amountLabel: 'المتبقي', file: 'المتأخرات' },
+  current: { key: 'current', label: 'رسوم العام الحالي', amountLabel: 'المتبقي عليه', file: 'رسوم-العام-الحالي' }
+};
+let _financeTemplates = {};
+
+// 1400 → "١,٤٠٠", 1250.5 → "١,٢٥٠٫٥"
+function formatAmount(n){
+  if(typeof n !== 'number' || !isFinite(n)) return '—';
+  const rounded = Math.round(n * 100) / 100;
+  const parts = String(Math.abs(rounded)).split('.');
+  const toAr = str => str.split('').map(d => AR_DIGITS[+d] ?? d).join('');
+  const grouped = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (rounded < 0 ? '-' : '') + toAr(grouped) + (parts[1] ? '٫' + toAr(parts[1]) : '');
+}
+
+// Spelling-tolerant search key: "إبراهيم" = "ابراهيم", "عبد الله" = "عبدالله", etc.
+function normArSearch(s){
+  return String(s == null ? '' : s)
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+const FIN_CALL_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.5 2.5.8 3.8.8.6 0 1 .4 1 1v3.5c0 .6-.4 1-1 1C10.6 21.3 2.7 13.4 2.7 2.8c0-.6.4-1 1-1H7.2c.6 0 1 .4 1 1 0 1.3.3 2.6.8 3.8.1.4.1.8-.2 1.1L6.6 10.8z"/></svg>`;
+const FIN_WA_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.9-.8 1.1-.1.2-.3.2-.5.1-1.5-.7-2.5-1.3-3.5-2.9-.1-.2-.1-.4.1-.6.2-.2.5-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6 0-.2 0-.5.1-.8.4-.3.3-1.1 1.1-1.1 2.6s1.1 3 1.3 3.2c.2.2 2.1 3.2 5.2 4.3 2.6.9 2.6.6 3.1.5.5-.1 1.6-.6 1.8-1.2.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2.3C6.7 2.3 2.4 6.6 2.4 11.9c0 1.9.5 3.6 1.5 5.1L2.8 21l4.1-1.1c1.4.8 3.1 1.2 4.9 1.2 5.3 0 9.6-4.3 9.6-9.6S17.1 2.3 12 2.3z"/></svg>`;
+
+// Call / WhatsApp cell for one finance row. data-student is the name
+// the contact log uses (the Contacts spelling when found, so "آخر تواصل"
+// matches the other tabs); data-msg-name is the name put in the message.
+function renderFinanceContactCell(s, tab){
+  const callDigits = normalizePhoneDigits(s.callNumber);
+  const waDigits = normalizePhoneDigits(s.whatsappNumber);
+  const logName = encodeURIComponent(s.logName || s.name);
+  const shown = escAttr(s.name);
+  const callHtml = callDigits
+    ? `<button type="button" class="contact-btn call-btn" data-tel="+${callDigits}" data-student="${logName}" data-ctx="${FIN_TEMPLATE_ID[tab]}" title="اتصال بولي الأمر" aria-label="اتصال بولي أمر ${shown}">${FIN_CALL_SVG}</button>`
+    : `<span class="contact-btn contact-btn-disabled" title="لا يوجد رقم اتصال مسجّل">${FIN_CALL_SVG}</span>`;
+  const waHtml = waDigits
+    ? `<button type="button" class="contact-btn whatsapp-btn" data-wa="${waDigits}" data-student="${logName}" data-msg-name="${encodeURIComponent(s.name)}" data-amount="${s.amount}" data-fin-tpl="${tab}" title="إرسال رسالة ${FIN_TABS[tab].label} لولي الأمر" aria-label="إرسال واتساب لولي أمر ${shown}">${FIN_WA_SVG}</button>`
+    : `<button type="button" class="contact-btn whatsapp-btn wa-no-number" data-wa="" data-student="${logName}" data-msg-name="${encodeURIComponent(s.name)}" data-amount="${s.amount}" data-fin-tpl="${tab}" title="لا يوجد رقم واتساب مسجّل — اختر جهة الاتصال في واتساب" aria-label="إرسال واتساب (اختيار جهة الاتصال) لولي أمر ${shown}">${FIN_WA_SVG}</button>`;
+  return `<div class="contact-actions">${callHtml}${waHtml}${renderLastContactBadge(s.lastContact)}</div>`;
+}
+const FIN_TEMPLATE_ID = { arrears: 'finance_arrears', current: 'finance_current' };
+
+// WhatsApp button on a finance row → that tab's message, no menu. With
+// no number on file (red button) WhatsApp opens and the sender picks the contact.
+function sendFinanceWhatsApp(btn){
+  const tpl = _financeTemplates[btn.dataset.finTpl];
+  const waNumber = btn.dataset.wa || '';
+  if(!tpl){
+    showShareToast('لا توجد رسالة معدّة لهذا التبويب.');
+    return;
+  }
+  const msgName = decodeURIComponent(btn.dataset.msgName || '');
+  const amount = formatAmount(parseFloat(btn.dataset.amount));
+  const text = String(tpl.text || '')
+    .replace(/\{name\}/g, msgName)
+    .replace(/\{amount\}/g, amount);
+  safeLogContact(decodeURIComponent(btn.dataset.student || ''), 'whatsapp', tpl.id || FIN_TEMPLATE_ID[btn.dataset.finTpl]);
+  window.open(waLink(waNumber, text), '_blank');
+}
+
+function renderFinanceTable(list, tab, withContact){
+  const rows = list.map((s, i) => {
+    const className = s.className || '—';
+    return `
+      <tr data-amount="${s.amount}" data-name="${escAttr(s.name)}" data-search="${escAttr(normArSearch(s.name))}"
+          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}">
+        <td style="text-align:center; width:44px;"><span class="rank-badge">${toArabicNum(i + 1)}</span></td>
+        <td class="cell-class" data-sub="${s.className ? escAttr(s.className) : ''}">${escAttr(s.name)}</td>
+        <td style="text-align:center;">${escAttr(className)}</td>
+        <td class="fin-amount">${formatAmount(s.amount)}</td>
+        ${withContact ? `<td style="text-align:center;">${renderFinanceContactCell(s, tab)}</td>` : ''}
+      </tr>`;
+  }).join('');
+  return `
+    <div class="table-container">
+      <table class="data-table fin-table">
+        <thead><tr>
+          <th style="width:44px; text-align:center;">#</th>
+          <th>اسم الطالب</th>
+          <th style="text-align:center;">الصف</th>
+          <th style="text-align:center;" data-filter-sort="num">${FIN_TABS[tab].amountLabel}</th>
+          ${withContact ? '<th class="no-filter fin-actions-col" style="text-align:center;">الإجراءات</th>' : ''}
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function setupFinancePanel(el, list, tab, withContact){
+  if(!list.length){
+    el.innerHTML = `<div class="empty-state-card">لا يوجد طلاب عليهم مبالغ متبقية في «${FIN_TABS[tab].label}».</div>`;
+    return;
+  }
+  const total = list.reduce((sum, s) => sum + (s.amount || 0), 0);
+
+  // Classes for the dropdown, in class order; students with no class last.
+  const classMap = new Map();
+  list.forEach(s => {
+    const name = s.className || '—';
+    if(!classMap.has(name)) classMap.set(name, s.className ? (s.classCode || '98') : '99');
+  });
+  const classes = Array.from(classMap.entries()).sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0], 'ar'));
+  const classOptions = classes.map(([name]) =>
+    `<option value="${escAttr(name)}">${name === '—' ? 'بدون صف (غير مسجّل هذا العام)' : escAttr(name)}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="summary-banner fin-summary">
+      <div class="summary-pill highlight">
+        <div>
+          <div class="pill-label">إجمالي ${FIN_TABS[tab].amountLabel}</div>
+          <div class="pill-num"><span data-fin-total>${formatAmount(total)}</span> <span class="fin-currency">ريال</span></div>
+          <div class="pill-sub" data-fin-total-sub>لكل الطلاب في القائمة</div>
+        </div>
+        <div class="pill-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg></div>
+      </div>
+      <div class="summary-pill">
+        <div>
+          <div class="pill-label">عدد الطلاب</div>
+          <div class="pill-num" data-fin-count>${toArabicNum(list.length)}</div>
+          <div class="pill-sub" data-fin-count-sub>عليهم مبالغ متبقية</div>
+        </div>
+        <div class="pill-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      </div>
+    </div>
+    <div class="fin-controls">
+      <input type="search" class="fin-search" placeholder="بحث باسم الطالب…" aria-label="بحث باسم الطالب"/>
+      <select class="fin-class" aria-label="تصفية حسب الصف">
+        <option value="">كل الصفوف</option>${classOptions}
+      </select>
+      <select class="fin-sort" aria-label="الترتيب">
+        <option value="amount-desc">المبلغ: من الأعلى</option>
+        <option value="amount-asc">المبلغ: من الأقل</option>
+        <option value="class">حسب الصف</option>
+        <option value="name">حسب الاسم</option>
+      </select>
+    </div>
+    ${renderFinanceTable(list, tab, withContact)}`;
+
+  const searchEl = el.querySelector('.fin-search');
+  const classEl = el.querySelector('.fin-class');
+  const sortEl = el.querySelector('.fin-sort');
+  const tbody = el.querySelector('tbody');
+  const totalEl = el.querySelector('[data-fin-total]');
+  const totalSub = el.querySelector('[data-fin-total-sub]');
+  const countEl = el.querySelector('[data-fin-count]');
+  const countSub = el.querySelector('[data-fin-count-sub]');
+
+  attachColumnFilters(el, {
+    extraFilter: row => {
+      const q = normArSearch(searchEl.value);
+      if(q && !row.dataset.search.includes(q)) return false;
+      if(classEl.value && row.dataset.class !== classEl.value) return false;
+      return true;
+    },
+    // Totals follow what's on screen (search, class, column filters).
+    onApplied: visibleRows => {
+      const shownTotal = visibleRows.reduce((sum, r) => sum + (parseFloat(r.dataset.amount) || 0), 0);
+      const filtered = visibleRows.length !== list.length;
+      totalEl.textContent = formatAmount(shownTotal);
+      countEl.textContent = toArabicNum(visibleRows.length);
+      totalSub.textContent = filtered ? ('من أصل ' + formatAmount(total) + ' ريال') : 'لكل الطلاب في القائمة';
+      countSub.textContent = filtered ? ('من أصل ' + toArabicNum(list.length) + ' طالباً') : 'عليهم مبالغ متبقية';
+    }
+  });
+  attachExportButton(el, FIN_TABS[tab].file);
+  // The export button joins the search/sort row instead of its own row.
+  const toolbar = el.querySelector('.panel-toolbar');
+  if(toolbar){
+    const exportBtn = toolbar.querySelector('.export-btn');
+    if(exportBtn) el.querySelector('.fin-controls').appendChild(exportBtn);
+    toolbar.remove();
+  }
+
+  const nameCmp = (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'ar');
+  const amt = r => parseFloat(r.dataset.amount) || 0;
+  const SORTS = {
+    'amount-desc': (a, b) => amt(b) - amt(a) || nameCmp(a, b),
+    'amount-asc': (a, b) => amt(a) - amt(b) || nameCmp(a, b),
+    'class': (a, b) => a.dataset.classCode.localeCompare(b.dataset.classCode) || amt(b) - amt(a) || nameCmp(a, b),
+    'name': nameCmp
+  };
+  sortEl.addEventListener('change', () => {
+    const noResults = tbody.querySelector('.no-filter-results');
+    Array.from(tbody.querySelectorAll('tr'))
+      .filter(r => !r.classList.contains('no-filter-results'))
+      .sort(SORTS[sortEl.value] || SORTS['amount-desc'])
+      .forEach(r => tbody.appendChild(r));
+    if(noResults) tbody.appendChild(noResults);
+    el._applyFilters();
+  });
+  let searchTimer = null;
+  searchEl.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => el._applyFilters(), 120);
+  });
+  classEl.addEventListener('change', () => el._applyFilters());
+}
+
+function setupFinance(fin){
+  const withContact = !!fin.contactActionsAllowed;
+  _financeTemplates = fin.templates || {};
+  if(withContact) initContactActions(null); // wires the call/WhatsApp clicks without touching the absence-tab menu
+
+  const cat = document.getElementById('financeCollapseCat');
+  const head = document.getElementById('financeCatHead');
+  head.addEventListener('click', () => {
+    const isOpen = cat.classList.contains('open');
+    cat.classList.toggle('open', !isOpen);
+    head.setAttribute('aria-expanded', String(!isOpen));
+  });
+
+  const tabs = Array.from(document.querySelectorAll('#financeTabs .stats-tab-btn'));
+  tabs.forEach(btn => {
+    const list = fin[btn.dataset.panel] || [];
+    const countEl = btn.querySelector('.tab-count');
+    if(countEl) countEl.textContent = toArabicNum(list.length);
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      Object.keys(FIN_TABS).forEach(k => { document.getElementById('financePanel-' + k).style.display = k === btn.dataset.panel ? 'block' : 'none'; });
+    });
+  });
+
+  Object.keys(FIN_TABS).forEach(tab => {
+    const el = document.getElementById('financePanel-' + tab);
+    try {
+      if(fin.error){
+        el.innerHTML = '<div class="empty-state-card">تعذّر قراءة البيانات المالية من الجدول. حاول لاحقاً، أو اطلب من المشرف الضغط على «تحديث البيانات» في لوحة التحكم.</div>';
+        return;
+      }
+      setupFinancePanel(el, fin[tab] || [], tab, withContact);
+    } catch(err){
+      console.error('Finance panel "' + tab + '" failed to render:', err);
+      el.innerHTML = '<div class="empty-state-card">تعذّر عرض هذه القائمة (خطأ في البيانات الواردة من الخادم).</div>';
+    }
+  });
+}
+
+// Builds the whole page from SERVER_DATA. Runs once, right after
+// sign-in, when boot() has received this user's data.
+function startApp(){
+  buildList(SERVER_DATA.categories);
+  setupFormsAccordion();
+
+  // Signed in, but nothing is allowed for this account — most often
+  // because the phone is signed in with a different Gmail than the
+  // one the admin registered. Say so, instead of showing an empty page.
+  const hasAnything = SERVER_DATA.categories.length > 0 || SERVER_DATA.attendanceDashboard || SERVER_DATA.studentStats || SERVER_DATA.finance;
+  if (!hasAnything) {
+    const shownEmail = document.getElementById('userEmailMeta').textContent;
+    document.getElementById('pages').innerHTML = `
+      <div class="empty-state-card">
+        لا توجد أقسام متاحة لهذا الحساب (<span style="direction:ltr; display:inline-block;">${shownEmail.replace(/[&<>"']/g, '')}</span>).<br/>
+        إذا كنت تتوقع رؤية محتوى، فربما سجّلت الدخول بحساب غير المسجّل لدى الإدارة.<br/><br/>
+        <button type="button" class="auth-btn" onclick="switchAccount()">تبديل الحساب</button>
+      </div>`;
+  }
+
+  // Shown directly, with no link or click needed — but only when the
+  // signed-in user is authorized. If they are not, SERVER_DATA.attendanceDashboard
+  // is null: the section stays removed and no attendance numbers are
+  // ever sent to this browser for that user.
+  if (SERVER_DATA.attendanceDashboard) {
+    document.getElementById('dashboardSection').style.display = '';
+    setupAttendanceDashboard(SERVER_DATA.attendanceDashboard);
+  } else {
+    document.getElementById('dashboardSection').remove();
+  }
+
+  // Same pattern, independent gate: a user can be authorized for the
+  // student-stats section without being authorized for the attendance
+  // dashboard above (or vice versa).
+  if (SERVER_DATA.studentStats) {
+    document.getElementById('studentStatsSection').style.display = '';
+    setupStudentStats(SERVER_DATA.studentStats);
+  } else {
+    document.getElementById('studentStatsSection').remove();
+  }
+
+  // «التفاصيل المالية» — its own rule (financeDetails); for anyone else
+  // the server sends nothing and the section is removed.
+  if (SERVER_DATA.finance) {
+    document.getElementById('financeSection').style.display = '';
+    setupFinance(SERVER_DATA.finance);
+  } else {
+    document.getElementById('financeSection').remove();
+  }
+}
+
+// ============================================================
+// Control panel. Only emails on the "Admins" list see the ⚙ button
+// (boot() shows it when the server reports adminLevel 1–3), and the
+// server checks the signed-in email's level on EVERY action:
+//   Level 1 — everything + the "المشرفون" (admins) tab
+//   Level 2 — everything except managing admins
+//   Level 3 — no "add new item", contact-buttons and finance columns locked
+// What's hidden or locked here just mirrors those server rules.
+//
+// Everything loaded from the server lives in one `state` object; edits
+// only change `state` until "حفظ كل التغييرات" sends it all in ONE call.
+// Adding a brand-new item still saves immediately (it needs a
+// server-confirmed row before it can appear as a matrix column).
+// ============================================================
+(function(){
+  const ADMIN_FIELDS = [
+    { key: 'catAr', label: 'التصنيف (عربي)', type: 'text' },
+    { key: 'catEn', label: 'التصنيف (English)', type: 'text' },
+    { key: 'name', label: 'الاسم', type: 'text', full: true },
+    { key: 'type', label: 'النوع (form / spreadsheet)', type: 'text' },
+    { key: 'link', label: 'الرابط', type: 'text', full: true },
+    { key: 'public', label: 'عام (يراه كل المسجّلين)', type: 'checkbox' },
+    { key: 'shareAs', label: 'مشاركة الملف (لروابط جداول Google فقط)', type: 'select', def: 'viewer',
+      options: [['viewer', 'مشاهدة'], ['editor', 'تعديل'], ['none', 'بدون مشاركة تلقائية']] }
+  ];
+  const SHARE_LABELS = { viewer: 'مشاهدة', editor: 'تعديل', none: 'بدون مشاركة تلقائية' };
+  const ACCESS_RULE_NAMES_CLIENT = ['attendanceDashboard', 'studentStats', 'contactActions', 'teacherNotes', 'financeDetails'];
+  // Rules a Level 3 admin can see but not change (phone numbers, money) — same list as the server.
+  const LEVEL3_LOCKED_RULES = ['contactActions', 'financeDetails'];
+  const ACCESS_RULE_LABELS = {
+    attendanceDashboard: 'لوحة الحضور الأسبوعية',
+    studentStats: 'لوحة إحصاءات الطلاب',
+    contactActions: 'أزرار التواصل (اتصال / واتساب)',
+    teacherNotes: 'ملاحظات المعلمين (تظهر في لوحة الحضور الأسبوعية)',
+    financeDetails: 'التفاصيل المالية (المتأخرات ورسوم العام الحالي)'
+  };
+  const ACCESS_RULE_SHORT_LABELS = {
+    attendanceDashboard: 'الحضور',
+    studentStats: 'الإحصاءات',
+    contactActions: 'التواصل',
+    teacherNotes: 'الملاحظات',
+    financeDetails: 'المالية'
+  };
+  const LEVEL_LABELS = { 1: 'المستوى ١', 2: 'المستوى ٢', 3: 'المستوى ٣' };
+
+  let isDirty = false;
+  let state = { items: [], accessRules: {}, directory: [], admins: [], myLevel: 0, myEmail: '' };
+  let currentTab = 'items';
+
+  const overlay = document.getElementById('adminPanelOverlay');
+  const loadingEl = document.getElementById('adminLoading');
+  const loadErrorEl = document.getElementById('adminLoadError');
+  const itemsScreen = document.getElementById('adminItemsScreen');
+  const itemsMsg = document.getElementById('adminItemsMsg');
+  const saveMsg = document.getElementById('adminSaveMsg');
+  const itemsList = document.getElementById('adminItemsList');
+  const addForm = document.getElementById('adminAddForm');
+  const accessRulesEl = document.getElementById('adminAccessRules');
+  const matrixTable = document.getElementById('adminMatrixTable');
+  const saveAllBtn = document.getElementById('adminSaveAllBtn');
+  const adminsListEl = document.getElementById('adminAdminsList');
+
+  // What the signed-in admin may do (mirrors the server's rules).
+  const can = {
+    addItems: () => state.myLevel === 1 || state.myLevel === 2,
+    editContactRule: () => state.myLevel === 1 || state.myLevel === 2,
+    editRule: name => LEVEL3_LOCKED_RULES.indexOf(name) === -1 || state.myLevel === 1 || state.myLevel === 2,
+    manageAdmins: () => state.myLevel === 1,
+    changeShareAs: () => state.myLevel === 1 || state.myLevel === 2
+  };
+
+  function showMsg(el, text, ok){
+    el.textContent = text;
+    el.style.whiteSpace = 'pre-line';
+    el.className = ok ? 'admin-success' : 'admin-error';
+    el.style.display = text ? 'block' : 'none';
+  }
+  function escHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+  }
+  function markDirty(){
+    isDirty = true;
+    saveAllBtn.classList.add('admin-dirty');
+    saveAllBtn.textContent = '💾 حفظ كل التغييرات (تغييرات غير محفوظة)';
+  }
+  function clearDirty(){
+    isDirty = false;
+    saveAllBtn.classList.remove('admin-dirty');
+    saveAllBtn.textContent = '💾 حفظ كل التغييرات';
+  }
+
+  function switchAdminTab(tab){
+    if (tab === 'admins' && !can.manageAdmins()) tab = 'items';
+    currentTab = tab;
+    document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.adminTab === tab));
+    document.getElementById('adminTabItems').style.display = tab === 'items' ? '' : 'none';
+    document.getElementById('adminTabAccess').style.display = tab === 'access' ? '' : 'none';
+    document.getElementById('adminTabSharing').style.display = tab === 'sharing' ? '' : 'none';
+    document.getElementById('adminTabAdmins').style.display = tab === 'admins' ? '' : 'none';
+  }
+  document.querySelectorAll('.admin-tab-btn').forEach(b => {
+    b.addEventListener('click', () => switchAdminTab(b.dataset.adminTab));
+  });
+
+  function resolveChipLabel(email){
+    const norm = String(email || '').trim().toLowerCase();
+    const match = state.directory.find(d => String(d.email || '').trim().toLowerCase() === norm);
+    return match ? match.name : email;
+  }
+  function renderAllowedPreview(list){
+    if (!list || !list.length) return '<span class="admin-hint">لا يوجد أحد مُفعّل بعد.</span>';
+    return list.map(e => `<span class="admin-chip">${escHtml(resolveChipLabel(e))}</span>`).join(' ');
+  }
+  function emailInList(list, email){
+    const norm = String(email || '').trim().toLowerCase();
+    return (list || []).some(e => String(e || '').trim().toLowerCase() === norm);
+  }
+  function toggleAllowed(obj, email, checked){
+    obj.allowed = obj.allowed || [];
+    const norm = String(email).trim().toLowerCase();
+    const idx = obj.allowed.findIndex(e => String(e).trim().toLowerCase() === norm);
+    if (checked && idx === -1) obj.allowed.push(email);
+    else if (!checked && idx !== -1) obj.allowed.splice(idx, 1);
+  }
+
+  // ---------- Items tab ----------
+  function selectHtml(field, value, attrs){
+    const v = value || field.def;
+    return `<select ${attrs}>${field.options.map(([val, lab]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${lab}</option>`).join('')}</select>`;
+  }
+  function fieldHtml(field, value, idx){
+    const id = 'item_' + idx + '_' + field.key;
+    if (field.type === 'select'){
+      const locked = field.key === 'shareAs' && !can.changeShareAs();
+      return `<div class="admin-field"><label for="${id}">${field.label}${locked ? ' 🔒' : ''}</label>${selectHtml(field, value, `id="${id}" data-idx="${idx}" data-key="${field.key}" ${locked ? 'disabled' : ''}`)}</div>`;
+    }
+    if (field.type === 'checkbox'){
+      return `<div class="admin-field admin-field-public"><input type="checkbox" id="${id}" data-idx="${idx}" data-key="${field.key}" ${value ? 'checked' : ''}/><label for="${id}" style="margin:0;">${field.label}</label></div>`;
+    }
+    return `<div class="admin-field${field.full ? ' admin-field-full' : ''}"><label for="${id}">${field.label}</label><input type="text" id="${id}" data-idx="${idx}" data-key="${field.key}" value="${escHtml(value)}"/></div>`;
+  }
+
+  function renderItemsList(){
+    itemsList.innerHTML = state.items.map((item, idx) => `
+      <details class="admin-item-card">
+        <summary>
+          <span class="admin-item-name">${escHtml(item.name || item.id)}</span>
+          <span class="admin-item-meta">${escHtml(item.catAr || '')} · ${escHtml(item.id)}</span>
+        </summary>
+        <div class="admin-form">
+          ${ADMIN_FIELDS.map(f => fieldHtml(f, item[f.key], idx)).join('')}
+          <div class="admin-field-full admin-allowed-preview">
+            <label>مسموح له حالياً</label>
+            <div>${renderAllowedPreview(item.allowed)}</div>
+            <button type="button" class="admin-link-btn" data-goto-permissions="1">✎ تعديل من تبويب الصلاحيات</button>
+          </div>
+        </div>
+      </details>`).join('') || '<p class="admin-hint">لا توجد أصناف بعد.</p>';
+  }
+
+  ['input', 'change'].forEach(evt => itemsList.addEventListener(evt, (e) => {
+    const el = e.target;
+    if (el.dataset.idx === undefined || !el.dataset.key) return;
+    const item = state.items[parseInt(el.dataset.idx, 10)];
+    if (!item) return;
+    item[el.dataset.key] = (el.type === 'checkbox') ? el.checked : el.value;
+    markDirty();
+  }));
+  itemsList.addEventListener('click', (e) => {
+    if (e.target.closest('[data-goto-permissions]')) switchAdminTab('access');
+  });
+
+  // ---------- "Add new item" (Levels 1 & 2) ----------
+  function addFieldHtml(field){
+    const id = 'new_' + field.key;
+    if (field.type === 'select'){
+      return `<div class="admin-field"><label for="${id}">${field.label}</label>${selectHtml(field, '', `id="${id}"`)}</div>`;
+    }
+    if (field.type === 'checkbox'){
+      return `<div class="admin-field admin-field-public"><input type="checkbox" id="${id}"/><label for="${id}" style="margin:0;">${field.label}</label></div>`;
+    }
+    return `<div class="admin-field${field.full ? ' admin-field-full' : ''}"><label for="${id}">${field.label}</label><input type="text" id="${id}"/></div>`;
+  }
+  function renderAddForm(){
+    addForm.innerHTML = `<div class="admin-field admin-field-full"><label for="new_id">المعرّف (id) — حروف/أرقام إنجليزية بلا مسافات</label><input type="text" id="new_id"/></div>` +
+      ADMIN_FIELDS.map(addFieldHtml).join('') +
+      `<div class="admin-field-full" style="margin-top:4px;"><button type="button" id="adminAddSubmit" class="admin-btn admin-btn-primary">إضافة</button></div>` +
+      `<p class="admin-hint admin-field-full">يُحفظ فوراً دون انتظار "حفظ كل التغييرات" — بعد الإضافة، حدد من يُسمح له من تبويب الصلاحيات.</p>`;
+  }
+  addForm.addEventListener('click', (e) => {
+    if (!e.target.closest('#adminAddSubmit')) return;
+    const val = k => { const el = document.getElementById('new_' + k); return el ? el.value : ''; };
+    const checked = k => { const el = document.getElementById('new_' + k); return el ? el.checked : false; };
+    const id = (document.getElementById('new_id').value || '').trim();
+    if (!id){ showMsg(itemsMsg, 'يجب إدخال المعرّف (id).', false); return; }
+    if (state.items.some(it => it.id === id)){ showMsg(itemsMsg, 'هذا المعرّف مستخدم لصنف آخر.', false); return; }
+    const newItem = {
+      id: id, catAr: val('catAr'), catEn: val('catEn'), name: val('name'),
+      type: val('type'), link: val('link'), public: checked('public'), allowed: [], shareAs: val('shareAs')
+    };
+    serverRun
+      .withSuccessHandler(() => {
+        showMsg(itemsMsg, 'تم إضافة الصنف بنجاح. حدد المسموح لهم من تبويب الصلاحيات.', true);
+        state.items.push(newItem);
+        renderItemsList();
+        renderMatrix();
+        document.getElementById('adminAddCard').open = false;
+        renderAddForm();
+      })
+      .withFailureHandler(err => showMsg(itemsMsg, String(err && err.message || err), false))
+      .saveItemAdmin(Object.assign({}, newItem, { allowed: '' }));
+  });
+
+  // ---------- Access rules (public toggle + read-only preview) ----------
+  function renderAccessRules(){
+    accessRulesEl.innerHTML = `
+      <p class="admin-hint admin-access-note">
+        يكفي أن يُفعَّل البريد هنا أو في المصفوفة أدناه — لا يحتاج الشخص أي مشاركة مباشرة لجداول Google.
+      </p>` +
+      ACCESS_RULE_NAMES_CLIENT.map(name => {
+        const rule = state.accessRules[name] || { public: false, allowed: [] };
+        const locked = !can.editRule(name);
+        return `
+          <div class="admin-access-card">
+            <div class="admin-access-name">${ACCESS_RULE_LABELS[name]}${locked ? ' 🔒' : ''}</div>
+            <div class="admin-field admin-field-public">
+              <input type="checkbox" id="rule_${name}_public" data-rule="${name}" ${rule.public ? 'checked' : ''} ${locked ? 'disabled' : ''}/>
+              <label for="rule_${name}_public" style="margin:0;">عام (يراه كل المسجّلين)</label>
+            </div>
+            ${locked ? '<p class="admin-hint" style="margin:4px 0;">لا يمكن للمستوى ٣ تعديل هذه الصلاحية.</p>' : ''}
+            <label>مسموح له حالياً</label>
+            <div>${renderAllowedPreview(rule.allowed)}</div>
+          </div>`;
+      }).join('');
+  }
+  accessRulesEl.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.dataset.rule) return;
+    if (!can.editRule(el.dataset.rule)) { el.checked = !el.checked; return; }
+    state.accessRules[el.dataset.rule] = state.accessRules[el.dataset.rule] || { public: false, allowed: [] };
+    state.accessRules[el.dataset.rule].public = el.checked;
+    markDirty();
+  });
+
+  // ---------- Permissions matrix ----------
+  function buildMatrixRows(){
+    const rows = state.directory.map(d => ({ name: d.name, email: d.email, known: true }));
+    const knownEmails = new Set(state.directory.map(d => String(d.email).trim().toLowerCase()));
+    const extra = new Map();
+    state.items.forEach(it => (it.allowed || []).forEach(e => {
+      const norm = String(e).trim().toLowerCase();
+      if (norm && !knownEmails.has(norm) && !extra.has(norm)) extra.set(norm, String(e).trim());
+    }));
+    ACCESS_RULE_NAMES_CLIENT.forEach(name => {
+      const rule = state.accessRules[name];
+      (rule && rule.allowed || []).forEach(e => {
+        const norm = String(e).trim().toLowerCase();
+        if (norm && !knownEmails.has(norm) && !extra.has(norm)) extra.set(norm, String(e).trim());
+      });
+    });
+    extra.forEach(email => rows.push({ name: '(غير مُدرَج في Contacts)', email: email, known: false }));
+    return rows;
+  }
+
+  function renderMatrix(){
+    const rows = buildMatrixRows();
+    let thead = '<thead><tr><th class="admin-matrix-sticky">الشخص</th>';
+    state.items.forEach((it, i) => { thead += `<th class="admin-matrix-head-wrap" title="${escHtml(it.name)}">${escHtml(it.name || it.id)}</th>`; });
+    ACCESS_RULE_NAMES_CLIENT.forEach(name => {
+      const locked = !can.editRule(name);
+      thead += `<th${locked ? ' class="admin-matrix-locked"' : ''} title="${escHtml(ACCESS_RULE_LABELS[name])}">${escHtml(ACCESS_RULE_SHORT_LABELS[name])}${locked ? ' 🔒' : ''}</th>`;
+    });
+    thead += '</tr></thead>';
+
+    let tbody = '<tbody>';
+    if (!rows.length){
+      tbody += `<tr><td colspan="${1 + state.items.length + ACCESS_RULE_NAMES_CLIENT.length}" class="admin-hint">لا يوجد أحد في تبويب Contacts (العمودان J/K) بعد.</td></tr>`;
+    }
+    rows.forEach(row => {
+      tbody += `<tr${row.known ? '' : ' class="admin-matrix-unknown"'}>` +
+        `<td class="admin-matrix-sticky"><div class="admin-matrix-name">${escHtml(row.name)}</div><div class="admin-matrix-email" title="${escHtml(row.email)}">${escHtml(row.email)}</div></td>`;
+      state.items.forEach((it, i) => {
+        const checked = emailInList(it.allowed, row.email) ? 'checked' : '';
+        tbody += `<td><input type="checkbox" data-matrix-item="${i}" data-matrix-email="${escHtml(row.email)}" title="${escHtml(row.name)} — ${escHtml(it.name || it.id)}" aria-label="${escHtml(row.name)} — ${escHtml(it.name || it.id)}" ${checked}/></td>`;
+      });
+      ACCESS_RULE_NAMES_CLIENT.forEach(name => {
+        const rule = state.accessRules[name] || { allowed: [] };
+        const checked = emailInList(rule.allowed, row.email) ? 'checked' : '';
+        const locked = !can.editRule(name);
+        tbody += `<td><input type="checkbox" data-matrix-rule="${name}" data-matrix-email="${escHtml(row.email)}" title="${escHtml(row.name)} — ${escHtml(ACCESS_RULE_LABELS[name])}" aria-label="${escHtml(row.name)} — ${escHtml(ACCESS_RULE_LABELS[name])}" ${checked} ${locked ? 'disabled' : ''}/></td>`;
+      });
+      tbody += '</tr>';
+    });
+    tbody += '</tbody>';
+    matrixTable.innerHTML = thead + tbody;
+  }
+
+  matrixTable.addEventListener('change', (e) => {
+    const cb = e.target;
+    if (cb.tagName !== 'INPUT' || cb.type !== 'checkbox') return;
+    const email = cb.dataset.matrixEmail;
+    if (cb.dataset.matrixItem !== undefined && cb.dataset.matrixItem !== ''){
+      const item = state.items[parseInt(cb.dataset.matrixItem, 10)];
+      if (item) toggleAllowed(item, email, cb.checked);
+    } else if (cb.dataset.matrixRule){
+      if (!can.editRule(cb.dataset.matrixRule)) { cb.checked = !cb.checked; return; }
+      state.accessRules[cb.dataset.matrixRule] = state.accessRules[cb.dataset.matrixRule] || { public: false, allowed: [] };
+      toggleAllowed(state.accessRules[cb.dataset.matrixRule], email, cb.checked);
+    }
+    markDirty();
+    renderItemsList();
+    renderAccessRules();
+  });
+
+  // ---------- Admins tab (Level 1 only) ----------
+  function adminNameFor(email){
+    const d = state.directory.find(x => String(x.email || '').trim().toLowerCase() === email);
+    return d ? d.name : '';
+  }
+  function renderAdmins(){
+    if (!can.manageAdmins()) { adminsListEl.innerHTML = ''; return; }
+    adminsListEl.innerHTML = state.admins.map((a, i) => {
+      const name = adminNameFor(a.email);
+      const you = a.email === state.myEmail ? '<span class="admin-admin-you">أنت</span>' : '';
+      const options = [1, 2, 3].map(l => `<option value="${l}" ${a.level === l ? 'selected' : ''}>${LEVEL_LABELS[l]}</option>`).join('');
+      return `
+        <div class="admin-admin-row">
+          <div class="admin-admin-who">
+            <div class="n">${escHtml(name || a.email)}${you}</div>
+            ${name ? `<div class="e">${escHtml(a.email)}</div>` : ''}
+          </div>
+          <select data-admin-idx="${i}" aria-label="مستوى ${escHtml(name || a.email)}">${options}</select>
+          <button type="button" class="admin-remove-btn" data-admin-remove="${i}">إزالة</button>
+        </div>`;
+    }).join('') || '<p class="admin-hint">لا يوجد مشرفون.</p>';
+    document.getElementById('adminDirectoryList').innerHTML = state.directory
+      .filter(d => !state.admins.some(a => a.email === String(d.email).trim().toLowerCase()))
+      .map(d => `<option value="${escHtml(String(d.email).trim().toLowerCase())}">${escHtml(d.name)}</option>`).join('');
+  }
+  function hasLevel1(list){ return list.some(a => a.level === 1); }
+
+  adminsListEl.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-admin-idx]');
+    if (!sel) return;
+    const i = parseInt(sel.dataset.adminIdx, 10);
+    const next = state.admins.map((a, j) => j === i ? { email: a.email, level: Number(sel.value) } : a);
+    if (!hasLevel1(next)) {
+      showMsg(saveMsg, 'يجب أن يبقى مشرف واحد على الأقل من المستوى ١.', false);
+      sel.value = String(state.admins[i].level);
+      return;
+    }
+    state.admins = next;
+    showMsg(saveMsg, '', false);
+    markDirty();
+  });
+  adminsListEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-admin-remove]');
+    if (!btn) return;
+    const i = parseInt(btn.dataset.adminRemove, 10);
+    const next = state.admins.filter((_, j) => j !== i);
+    if (!hasLevel1(next)) { showMsg(saveMsg, 'يجب أن يبقى مشرف واحد على الأقل من المستوى ١.', false); return; }
+    state.admins = next;
+    showMsg(saveMsg, '', false);
+    markDirty();
+    renderAdmins();
+  });
+  document.getElementById('adminAddAdminBtn').addEventListener('click', () => {
+    const input = document.getElementById('newAdminEmail');
+    const email = String(input.value || '').trim().toLowerCase();
+    const level = Number(document.getElementById('newAdminLevel').value);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMsg(saveMsg, 'أدخل بريداً إلكترونياً صحيحاً.', false); return; }
+    if (state.admins.some(a => a.email === email)) { showMsg(saveMsg, 'هذا البريد موجود في قائمة المشرفين.', false); return; }
+    state.admins.push({ email: email, level: level });
+    input.value = '';
+    showMsg(saveMsg, '', false);
+    markDirty();
+    renderAdmins();
+  });
+
+  // ---------- Google file sharing ----------
+  const sharingResultsEl = document.getElementById('adminSharingResults');
+  const shareReportEl = document.getElementById('adminShareReport');
+  const chips = list => list.map(e => `<span class="admin-chip" title="${escHtml(e)}">${escHtml(resolveChipLabel(e))}</span>`).join(' ');
+
+  function renderSharingStatus(list){
+    if (!list.length) { sharingResultsEl.innerHTML = '<p class="admin-hint">لا توجد أصناف مرتبطة بجداول Google.</p>'; return; }
+    const allMissing = [];
+    const cards = list.map(st => {
+      let body = '';
+      if (st.error) {
+        body = `<div class="admin-share-err">${escHtml(st.error)}</div>`;
+      } else {
+        const need = st.missing.concat(st.upgrade);
+        if (need.length && st.shareAs !== 'none') allMissing.push({ itemId: st.id, add: need });
+        if (st.missing.length) body += `<div class="admin-share-row admin-share-warn">بحاجة لمشاركة (${toArabicNum(st.missing.length)}): ${chips(st.missing)}</div>`;
+        if (st.upgrade.length) body += `<div class="admin-share-row admin-share-warn">لديهم مشاهدة ويحتاجون تعديلاً (${toArabicNum(st.upgrade.length)}): ${chips(st.upgrade)}</div>`;
+        if (need.length && st.shareAs !== 'none') body += `<div class="admin-share-row"><button type="button" class="admin-btn admin-btn-primary admin-btn-small" data-share-add="${escHtml(st.id)}">مشاركة الملف معهم (${SHARE_LABELS[st.shareAs]})</button></div>`;
+        if (need.length && st.shareAs === 'none') body += `<div class="admin-share-row admin-hint">نوع المشاركة لهذا الصنف «بدون مشاركة تلقائية» — شاركه يدوياً من Google إن لزم.</div>`;
+        if (st.extra.length) body += `<div class="admin-share-row">لديهم وصول للملف وليسوا في قائمة هذا الصنف (${toArabicNum(st.extra.length)}): ${chips(st.extra)}<br/><button type="button" class="admin-btn admin-btn-danger admin-btn-small" data-share-remove="${escHtml(st.id)}">إزالة وصولهم للملف</button></div>`;
+        if (!st.missing.length && !st.upgrade.length && !st.extra.length) body = '<div class="admin-share-ok">✓ الملف مُشارَك مع كل من في القائمة فقط.</div>';
+      }
+      return `<div class="admin-share-card" data-share-card="${escHtml(st.id)}">
+        <div class="admin-share-head"><b>${escHtml(st.name)}</b><span class="admin-share-type">${SHARE_LABELS[st.shareAs] || ''}</span></div>${body}</div>`;
+    }).join('');
+    const top = allMissing.length > 1 ? `<button type="button" class="admin-btn admin-btn-primary" id="adminShareAllBtn" style="margin-bottom:10px;">مشاركة كل الملفات الناقصة (${toArabicNum(allMissing.length)})</button>` : '';
+    sharingResultsEl.innerHTML = top + cards;
+    sharingResultsEl._status = list;
+    sharingResultsEl._allMissing = allMissing;
+  }
+
+  function checkSharing(){
+    sharingResultsEl.innerHTML = '<p class="admin-hint">جارٍ فحص الملفات… قد يستغرق ذلك نصف دقيقة.</p>';
+    serverRun
+      .withSuccessHandler(renderSharingStatus)
+      .withFailureHandler(err => { sharingResultsEl.innerHTML = `<div class="admin-error">${escHtml(String(err && err.message || err))}</div>`; })
+      .getSharingStatus();
+  }
+  document.getElementById('adminCheckSharingBtn').addEventListener('click', checkSharing);
+
+  // Groups results by file: «file»: person, person
+  function byFile(list){
+    const m = new Map();
+    (list || []).forEach(x => { if (!m.has(x.name)) m.set(x.name, []); m.get(x.name).push(x); });
+    return [...m.entries()].map(([name, xs]) => `«${name}»: ${xs.map(x => x.email ? resolveChipLabel(x.email) : x.error).join('، ')}`).join(' — ');
+  }
+  function describeApplyResult(r){
+    const parts = [];
+    if (r.shared && r.shared.length) parts.push('✓ تمت المشاركة ' + byFile(r.shared));
+    if (r.removed && r.removed.length) parts.push('✓ أُزيل الوصول ' + byFile(r.removed));
+    if (r.failed && r.failed.length) parts.push('✗ تعذّر: ' + r.failed.map(x => `«${x.name}»${x.email ? ' (' + resolveChipLabel(x.email) + ')' : ''}: ${x.error}`).join(' — '));
+    return parts.join('\n') || 'لا يوجد ما يلزم تغييره.';
+  }
+  function runApply(requests, msgEl, after){
+    serverRun
+      .withSuccessHandler(r => { showMsg(msgEl, describeApplyResult(r), !(r.failed && r.failed.length)); if (after) after(r); })
+      .withFailureHandler(err => showMsg(msgEl, String(err && err.message || err), false))
+      .applySharing(requests);
+  }
+  sharingResultsEl.addEventListener('click', (e) => {
+    const list = sharingResultsEl._status || [];
+    const addBtn = e.target.closest('[data-share-add]');
+    const remBtn = e.target.closest('[data-share-remove]');
+    if (e.target.closest('#adminShareAllBtn')) {
+      runApply(sharingResultsEl._allMissing || [], saveMsg, checkSharing);
+    } else if (addBtn) {
+      const st = list.find(x => x.id === addBtn.dataset.shareAdd);
+      if (st) runApply([{ itemId: st.id, add: st.missing.concat(st.upgrade) }], saveMsg, checkSharing);
+    } else if (remBtn) {
+      const st = list.find(x => x.id === remBtn.dataset.shareRemove);
+      if (st && confirm('إزالة وصول ' + st.extra.length + ' شخص/أشخاص إلى ملف «' + st.name + '»؟')) {
+        runApply([{ itemId: st.id, remove: st.extra }], saveMsg, checkSharing);
+      }
+    }
+  });
+
+  // Shown under the panel after "حفظ كل التغييرات".
+  function renderShareReport(rep){
+    if (!rep || (!rep.shared.length && !rep.failed.length && !rep.stillHasAccess.length)) { shareReportEl.style.display = 'none'; return; }
+    let html = '<b>مشاركة ملفات Google بعد الحفظ:</b>';
+    if (rep.shared.length) html += '<ul>' + rep.shared.map(x => `<li>✓ ${escHtml(x.name)} ← ${escHtml(resolveChipLabel(x.email))} (${SHARE_LABELS[x.as]})</li>`).join('') + '</ul>';
+    if (rep.failed.length) html += '<ul class="admin-share-err">' + rep.failed.map(x => `<li>✗ ${escHtml(x.name)}${x.email ? ' ← ' + escHtml(resolveChipLabel(x.email)) : ''}: ${escHtml(x.error)}</li>`).join('') + '</ul>';
+    rep.stillHasAccess.forEach((x, i) => {
+      html += `<div class="admin-share-row">أزلت من «${escHtml(x.name)}»، لكن ما زال لديهم وصول للملف: ${chips(x.emails)}
+        <br/><button type="button" class="admin-btn admin-btn-danger admin-btn-small" data-report-remove="${i}">إزالة وصولهم للملف</button></div>`;
+    });
+    shareReportEl.innerHTML = html;
+    shareReportEl._still = rep.stillHasAccess;
+    shareReportEl.style.display = '';
+  }
+  shareReportEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-report-remove]');
+    if (!btn) return;
+    const x = (shareReportEl._still || [])[parseInt(btn.dataset.reportRemove, 10)];
+    if (!x || !confirm('إزالة وصولهم إلى ملف «' + x.name + '»؟')) return;
+    runApply([{ itemId: x.itemId, remove: x.emails }], saveMsg, () => { btn.closest('.admin-share-row').remove(); });
+  });
+
+  // ---------- Load / Save ----------
+  function applyLevel(){
+    document.getElementById('adminModalTitle').textContent = 'لوحة التحكم · ' + (LEVEL_LABELS[state.myLevel] || '');
+    document.getElementById('adminAddCard').style.display = can.addItems() ? '' : 'none';
+    document.getElementById('adminLevel3Note').style.display = state.myLevel === 3 ? '' : 'none';
+    document.getElementById('adminTabBtnAdmins').style.display = can.manageAdmins() ? '' : 'none';
+  }
+  function renderAll(){
+    applyLevel();
+    renderItemsList();
+    renderAccessRules();
+    renderMatrix();
+    renderAddForm();
+    renderAdmins();
+    switchAdminTab(currentTab);
+  }
+
+  function loadAll(){
+    loadingEl.style.display = '';
+    showMsg(loadErrorEl, '', false);
+    itemsScreen.style.display = 'none';
+    serverRun
+      .withSuccessHandler(res => {
+        state = {
+          items: res.items || [], accessRules: res.accessRules || {}, directory: res.directory || [],
+          admins: res.admins || [], myLevel: res.myLevel || 0, myEmail: res.myEmail || ''
+        };
+        loadingEl.style.display = 'none';
+        itemsScreen.style.display = '';
+        clearDirty();
+        renderAll();
+      })
+      .withFailureHandler(err => {
+        // e.g. this email was just removed from the admins — close and hide the button
+        loadingEl.style.display = 'none';
+        showMsg(loadErrorEl, String(err && err.message || err), false);
+        if (/صلاحية الوصول إلى لوحة التحكم/.test(String(err && err.message))) {
+          document.getElementById('adminPanelTrigger').style.display = 'none';
+        }
+      })
+      .getAdminPanelData();
+  }
+
+  // Clears the server's memory so the next page load reads the
+  // spreadsheets fresh — for changes made outside the panel that the
+  // automatic refresh didn't catch.
+  document.getElementById('adminRefreshBtn').addEventListener('click', () => {
+    serverRun
+      .withSuccessHandler(() => showMsg(saveMsg, 'تم تحديث البيانات. أعد تحميل الصفحة لرؤية أحدث نسخة.', true))
+      .withFailureHandler(err => showMsg(saveMsg, String(err && err.message || err), false))
+      .clearCaches();
+  });
+
+  saveAllBtn.addEventListener('click', () => {
+    const accessRules = Object.assign({}, state.accessRules);
+    LEVEL3_LOCKED_RULES.forEach(name => { if (!can.editRule(name)) delete accessRules[name]; }); // Level 3 never sends these
+    const payload = { items: state.items, accessRules: accessRules };
+    if (can.manageAdmins()) payload.admins = state.admins;
+    const changedOwnRole = can.manageAdmins() && !state.admins.some(a => a.email === state.myEmail && a.level === 1);
+    showMsg(saveMsg, 'جارٍ الحفظ…', true);    // replaces any message from a previous save
+    shareReportEl.style.display = 'none';
+    serverRun
+      .withSuccessHandler(res => {
+        showMsg(saveMsg, 'تم حفظ جميع التغييرات بنجاح.', true);
+        clearDirty();
+        renderShareReport(res && res.sharing);
+        if (changedOwnRole) loadAll(); // you changed or removed your own level — reload with your new rights
+      })
+      .withFailureHandler(err => showMsg(saveMsg, String(err && err.message || err), false))
+      .saveAllAdmin(payload);
+  });
+
+  document.getElementById('adminPanelTrigger').addEventListener('click', () => {
+    overlay.classList.add('open');
+    showMsg(saveMsg, '', false);
+    showMsg(itemsMsg, '', false);
+    shareReportEl.style.display = 'none';
+    sharingResultsEl.innerHTML = '';
+    loadAll();
+  });
+  document.getElementById('adminModalClose').addEventListener('click', () => {
+    if (isDirty && !confirm('يوجد تغييرات غير محفوظة. إغلاق بدون حفظ؟')) return;
+    overlay.classList.remove('open');
+  });
+  overlay.addEventListener('click', (e) => {
+    if (e.target !== overlay) return;
+    if (isDirty && !confirm('يوجد تغييرات غير محفوظة. إغلاق بدون حفظ؟')) return;
+    overlay.classList.remove('open');
+  });
+})();
+
+// Everything is defined — start: sign in (if needed), fetch this
+// user's data, then build the page.
+boot();
+</script>
+<!-- Makes the site installable as a phone app (and lets it be packaged as an Android APK). See sw.js. -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+<!-- Google's sign-in library. Loaded last, after onGisLoaded() exists. -->
+<script src="https://accounts.google.com/gsi/client" async onload="onGisLoaded()" onerror="onGisFailed()"></script>
+</body></html>
