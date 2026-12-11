@@ -716,6 +716,8 @@
   .fin-table tbody tr.fin-escalated td:first-child{box-shadow:inset -4px 0 0 #cc0000;}
   .fin-table tbody tr.fin-escalated .cell-class{color:#a11414;}
   .fin-table tbody tr.fin-escalated .rank-badge{background:#cc0000; color:#fff2cc; border-color:#cc0000;}
+  .fin-table tbody tr.fin-escalated .fin-hidden-name{font-style:italic; font-weight:600; letter-spacing:.2px;}
+  .fin-no-contact{color:#c9a3a3; font-weight:700;}
   .fin-legend{display:flex; align-items:center; gap:7px; font-size:12px; color:#a11414; margin:-2px 2px 10px;}
   .fin-legend-swatch{width:14px; height:14px; border-radius:4px; background:#fbe1e1; box-shadow:inset -4px 0 0 #cc0000; border:1px solid #f3c4c4; flex:0 0 auto;}
   .fin-table .fin-amount{text-align:center; font-weight:700; color:#9b2c2c; white-space:nowrap; font-variant-numeric:tabular-nums;}
@@ -1466,6 +1468,12 @@ function getStageBadge(code){
 
 function setupAttendanceDashboard(dash){
   const { classInfo, classOrder, registered, totalRegistered, weeks, defaultWeekId } = dash;
+  // No weeks at all — e.g. the class tabs (02 … 10) in the attendance
+  // spreadsheet show #REF! / #N/A. Say so here instead of breaking the page.
+  if (!Array.isArray(weeks) || !weeks.length) {
+    showSectionNotice('dashboardSection', 'لا تتوفر بيانات الأسابيع حالياً. غالباً يوجد خطأ في تبويبات الصفوف (02 … 10) في جدول التحضير (يظهر فيها ‎#REF!‎ أو ‎#N/A‎).');
+    return;
+  }
   const WEEK_ORDINALS = [
     "الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر",
     "الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون",
@@ -2480,6 +2488,12 @@ function attachExportButton(containerEl, filenameBase){
 
 function setupStudentStats(stats){
   const { classInfo, classLeaderboard, topStudents, lowestStudents, perfectAttendance, needsFollowUp, detailed, weekCount, whatsappTemplates, contactActionsAllowed } = stats;
+  // No recorded weeks / students (same cause as an empty weekly
+  // dashboard): a notice, not a board full of zeros.
+  if (!weekCount && !(detailed && detailed.length)) {
+    showSectionNotice('studentStatsSection', 'لا تتوفر بيانات الحضور حالياً. غالباً يوجد خطأ في تبويبات الصفوف (02 … 10) في جدول التحضير (يظهر فيها ‎#REF!‎ أو ‎#N/A‎).');
+    return;
+  }
   initContactActions(whatsappTemplates);
 
   // Accordion toggle
@@ -2664,17 +2678,22 @@ function sendFinanceWhatsApp(btn){
   window.open(waLink(waNumber, text), '_blank');
 }
 
+// Escalated rows («التصعيد» ticked) arrive from the server without a
+// name or numbers: they show this label, the class and the amount only.
+const FIN_ESCALATED_LABEL = 'حالة مُصعَّدة';
+
 function renderFinanceTable(list, tab, withContact){
   const rows = list.map((s, i) => {
     const className = s.className || '—';
+    const shownName = s.escalated ? FIN_ESCALATED_LABEL : s.name;
     return `
-      <tr data-amount="${s.amount}" data-name="${escAttr(s.name)}" data-search="${escAttr(normArSearch(s.name))}"
-          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}"${s.escalated ? ' class="fin-escalated" title="حالة مُصعَّدة («التصعيد» محدَّد في الجدول)"' : ''}>
+      <tr data-amount="${s.amount}" data-name="${escAttr(shownName)}" data-search="${escAttr(normArSearch(shownName))}"
+          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}"${s.escalated ? ' class="fin-escalated" title="حالة مُصعَّدة — الاسم مخفي («التصعيد» محدَّد في الجدول)"' : ''}>
         <td style="text-align:center; width:44px;"><span class="rank-badge">${toArabicNum(i + 1)}</span></td>
-        <td class="cell-class" data-sub="${s.className ? escAttr(s.className) : ''}">${escAttr(s.name)}</td>
+        <td class="cell-class${s.escalated ? ' fin-hidden-name' : ''}" data-sub="${s.className ? escAttr(s.className) : ''}">${escAttr(shownName)}</td>
         <td style="text-align:center;">${escAttr(className)}</td>
         <td class="fin-amount">${formatAmount(s.amount)}</td>
-        ${withContact ? `<td style="text-align:center;">${renderFinanceContactCell(s, tab)}</td>` : ''}
+        ${withContact ? `<td style="text-align:center;">${s.escalated ? '<span class="fin-no-contact" title="لا تواصل في الحالات المُصعَّدة">—</span>' : renderFinanceContactCell(s, tab)}</td>` : ''}
       </tr>`;
   }).join('');
   return `
@@ -2741,7 +2760,7 @@ function setupFinancePanel(el, list, tab, withContact){
         <option value="name">حسب الاسم</option>
       </select>
     </div>
-    ${escalatedCount ? `<div class="fin-legend" title="الصفوف التي عليها «التصعيد» في الجدول"><span class="fin-legend-swatch"></span>باللون الأحمر: الحالات المُصعَّدة (${toArabicNum(escalatedCount)})</div>` : ''}
+    ${escalatedCount ? `<div class="fin-legend" title="الصفوف التي عليها «التصعيد» في الجدول: يظهر الصف والمبلغ فقط، بدون الاسم وأزرار التواصل"><span class="fin-legend-swatch"></span>باللون الأحمر: الحالات المُصعَّدة (${toArabicNum(escalatedCount)}) — أسماؤها مخفية</div>` : ''}
     ${renderFinanceTable(list, tab, withContact)}`;
 
   const searchEl = el.querySelector('.fin-search');
@@ -2845,6 +2864,37 @@ function setupFinance(fin){
   });
 }
 
+// A section that can't be shown gets a short notice in its own place
+// (its title stays, everything else in it is hidden); the rest of the
+// page keeps working.
+function showSectionNotice(sectionId, message){
+  const sec = document.getElementById(sectionId);
+  if (!sec) return;
+  sec.style.display = '';
+  Array.from(sec.children).forEach(ch => {
+    if (ch.classList.contains('section-notice')) { ch.remove(); return; }
+    if (!ch.classList.contains('dash-topbar')) ch.style.display = 'none';
+  });
+  sec.querySelectorAll('.dash-topbar .week-controls').forEach(el => { el.style.display = 'none'; });
+  const card = document.createElement('div');
+  card.className = 'empty-state-card section-notice';
+  card.textContent = message;
+  const bar = sec.querySelector(':scope > .dash-topbar');
+  if (bar) bar.after(card); else sec.prepend(card);
+}
+
+// Runs one section's setup; if it throws, only that section shows a
+// notice — a problem in one part of the data never locks anyone out
+// of the whole page.
+function setupSectionSafely(sectionId, sectionName, setup){
+  try {
+    setup();
+  } catch (err) {
+    console.error('Section "' + sectionId + '" failed to load:', err);
+    showSectionNotice(sectionId, '«' + sectionName + '»: تعذّر عرض هذا القسم الآن بسبب خطأ في البيانات. بقية الصفحة تعمل بشكل طبيعي.');
+  }
+}
+
 // Builds the whole page from SERVER_DATA. Runs once, right after
 // sign-in, when boot() has received this user's data.
 function startApp(){
@@ -2871,7 +2921,7 @@ function startApp(){
   // ever sent to this browser for that user.
   if (SERVER_DATA.attendanceDashboard) {
     document.getElementById('dashboardSection').style.display = '';
-    setupAttendanceDashboard(SERVER_DATA.attendanceDashboard);
+    setupSectionSafely('dashboardSection', 'لوحة المتابعة الاسبوعية', () => setupAttendanceDashboard(SERVER_DATA.attendanceDashboard));
   } else {
     document.getElementById('dashboardSection').remove();
   }
@@ -2881,7 +2931,7 @@ function startApp(){
   // dashboard above (or vice versa).
   if (SERVER_DATA.studentStats) {
     document.getElementById('studentStatsSection').style.display = '';
-    setupStudentStats(SERVER_DATA.studentStats);
+    setupSectionSafely('studentStatsSection', 'لوحة المتابعة التراكمية', () => setupStudentStats(SERVER_DATA.studentStats));
   } else {
     document.getElementById('studentStatsSection').remove();
   }
@@ -2890,7 +2940,7 @@ function startApp(){
   // the server sends nothing and the section is removed.
   if (SERVER_DATA.finance) {
     document.getElementById('financeSection').style.display = '';
-    setupFinance(SERVER_DATA.finance);
+    setupSectionSafely('financeSection', 'التفاصيل المالية', () => setupFinance(SERVER_DATA.finance));
   } else {
     document.getElementById('financeSection').remove();
   }
