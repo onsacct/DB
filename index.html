@@ -710,6 +710,14 @@
   .fin-controls select{flex:0 1 auto; max-width:100%;}
   .fin-controls .export-btn{margin-inline-start:auto;}
   .fin-table .fin-actions-col{width:104px;}
+  /* «التصعيد» ticked in Report-Sorted → red row, like the sheet */
+  .fin-table tbody tr.fin-escalated td{background:#fbe1e1; border-bottom-color:#f3c4c4;}
+  .fin-table tbody tr.fin-escalated:hover td{background:#f8d3d3;}
+  .fin-table tbody tr.fin-escalated td:first-child{box-shadow:inset -4px 0 0 #cc0000;}
+  .fin-table tbody tr.fin-escalated .cell-class{color:#a11414;}
+  .fin-table tbody tr.fin-escalated .rank-badge{background:#cc0000; color:#fff2cc; border-color:#cc0000;}
+  .fin-legend{display:flex; align-items:center; gap:7px; font-size:12px; color:#a11414; margin:-2px 2px 10px;}
+  .fin-legend-swatch{width:14px; height:14px; border-radius:4px; background:#fbe1e1; box-shadow:inset -4px 0 0 #cc0000; border:1px solid #f3c4c4; flex:0 0 auto;}
   .fin-table .fin-amount{text-align:center; font-weight:700; color:#9b2c2c; white-space:nowrap; font-variant-numeric:tabular-nums;}
   @media (max-width:768px){
     .fin-search{flex-basis:100%;}
@@ -2661,7 +2669,7 @@ function renderFinanceTable(list, tab, withContact){
     const className = s.className || '—';
     return `
       <tr data-amount="${s.amount}" data-name="${escAttr(s.name)}" data-search="${escAttr(normArSearch(s.name))}"
-          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}">
+          data-class="${escAttr(className)}" data-class-code="${escAttr(s.classCode || '99')}"${s.escalated ? ' class="fin-escalated" title="حالة مُصعَّدة («التصعيد» محدَّد في الجدول)"' : ''}>
         <td style="text-align:center; width:44px;"><span class="rank-badge">${toArabicNum(i + 1)}</span></td>
         <td class="cell-class" data-sub="${s.className ? escAttr(s.className) : ''}">${escAttr(s.name)}</td>
         <td style="text-align:center;">${escAttr(className)}</td>
@@ -2690,6 +2698,7 @@ function setupFinancePanel(el, list, tab, withContact){
     return;
   }
   const total = list.reduce((sum, s) => sum + (s.amount || 0), 0);
+  const escalatedCount = list.filter(s => s.escalated).length; // «التصعيد» ticked → red row, as in the sheet
 
   // Classes for the dropdown, in class order; students with no class last.
   const classMap = new Map();
@@ -2732,6 +2741,7 @@ function setupFinancePanel(el, list, tab, withContact){
         <option value="name">حسب الاسم</option>
       </select>
     </div>
+    ${escalatedCount ? `<div class="fin-legend" title="الصفوف التي عليها «التصعيد» في الجدول"><span class="fin-legend-swatch"></span>باللون الأحمر: الحالات المُصعَّدة (${toArabicNum(escalatedCount)})</div>` : ''}
     ${renderFinanceTable(list, tab, withContact)}`;
 
   const searchEl = el.querySelector('.fin-search');
